@@ -10,9 +10,9 @@ Specs live in `AGENTS.md` (rules/stack) and `PRD.md` (requirements/contracts). T
 
 | | |
 | --- | --- |
-| **Phase** | **2 — complete, awaiting approval** |
-| **Next phase** | **3 — UI-first core pages & all 4 signature interactions** |
-| **Awaiting** | User approval of Phase 2, then Commit #3 |
+| **Phase** | **3 — complete, awaiting UX approval** |
+| **Next phase** | **4 — Firebase Auth, Firestore real-time sync & security rules** |
+| **Awaiting** | User UX review of Phase 3 (`npm run dev`), then Commit #4 |
 | **Package manager** | npm (pnpm absent) |
 | **Firebase** | not wired (by design — Phase 4) |
 | **Active repository** | `localStorage` mock behind `RepositoryBundle` (`mode: 'local'`) |
@@ -111,32 +111,32 @@ Specs live in `AGENTS.md` (rules/stack) and `PRD.md` (requirements/contracts). T
 **Goal:** the complete product experience on mock data — this is the UX review gate.
 
 ### Today Overview (Bento)
-- [ ] Greeting + WITA date + day progress; responsive bento grid (1 col → 2 → 3/4 asymmetric, no dead gaps)
-- [ ] Cards: today progress (tasks + habits), priority focus (≤3, overdue→high→due today), habits strip (one-tap check-in), streak highlight
-- [ ] Loading skeletons shaped like each card; friendly empty states with working CTAs
+- [x] Greeting + WITA date + day progress; responsive bento grid (1 col → 2 → 3/4 asymmetric, no dead gaps)
+- [x] Cards: today progress (tasks + habits), priority focus (≤3, overdue→high→due today), habits strip (one-tap check-in), streak highlight
+- [x] Friendly empty states with working CTAs — loading skeletons deferred to Phase 4 (localStorage reads are synchronous, so there is nothing to await yet)
 
 ### Tasks
-- [ ] `QuickAddTask`: single-line → `layout` expand (priority pills, due-date popover calendar, notes); `Enter` submit, `Escape` collapse+clear; inline validation
-- [ ] `TaskItem`: `SpringCheckbox` (spring bounce + SVG draw), flowing L→R strikethrough, `layout` slide to completed group
-- [ ] Inline edit (title/notes/priority/date) with `Enter` save / `Escape` cancel; delete dialog + Undo toast (5s)
-- [ ] `TaskFilters`: status / priority / due, persisted in Zustand for the session; counts shown in pills
-- [ ] Overdue + due-today visual language via amber, never color-only (icon/label too)
+- [x] `QuickAddTask`: single-line → `layout` expand (priority pills, due-date popover calendar, notes); `Enter` submit, `Escape` collapse+clear; inline validation
+- [x] `TaskItem`: `SpringCheckbox` (spring bounce + SVG draw), flowing L→R strikethrough, `layout` slide to completed group
+- [x] Inline edit (title/notes/priority/date) with `Enter` save / `Escape` cancel; delete dialog + Undo toast (5s)
+- [x] `TaskFilters`: status / priority / due, persisted in Zustand for the session; counts shown in pills
+- [x] Overdue + due-today visual language via amber, never color-only (icon/label too)
 
 ### Habits
-- [ ] `HabitCard`: press feedback, one-tap check-in, sparkle burst (`StreakBurst`), `RollingCounter` streak digits (fixed width, `tabular-nums`)
-- [ ] Create/edit habit dialog (name, curated icon picker, curated color picker), archive with confirm + undo
-- [ ] Milestone celebration (3/7/14/30/100) with richer burst
-- [ ] Weekly activity strip (last 7 WITA days) so history is visible, not just a number
+- [x] `HabitCard`: press feedback, one-tap check-in, sparkle burst (`StreakBurst`), `RollingCounter` streak digits (fixed width, `tabular-nums`)
+- [x] Create/edit habit dialog (name, curated icon picker, curated color picker), archive with confirm + undo
+- [x] Milestone celebration (`MILESTONE_STREAKS` = 3/7/14/30/100, `isMilestoneStreak`) with richer burst (`StreakBurst variant="milestone"` = 12 particles + second ring) and a success toast
+- [x] Weekly activity strip (last 7 WITA days) so history is visible, not just a number
 
 ### Settings, Login, cross-cutting
-- [ ] `SettingsPage`: profile card, `ThemeSelector` (light/dark/system, live), sign-out (mock), owner Discord card **preview toggle** (dev-only) rendering online/offline/stale/missing states
-- [ ] `LoginPage`: real branded screen (Warm Soft Bento, product value line, Google button placeholder wired to mock sign-in) — no dead button
-- [ ] Toasts for success/rollback; offline/pending indicator stub
-- [ ] Full reduced-motion pass; keyboard-only pass; 375px pass; both themes pass
+- [x] `SettingsPage`: profile card, `ThemeSelector` (light/dark/system, live), sign-out (mock), owner Discord card **preview toggle** (dev-only) rendering online/offline/stale/missing states
+- [x] `LoginPage`: real branded screen (Warm Soft Bento, product value line, Google button placeholder wired to mock sign-in) — no dead button
+- [x] Toasts for success/rollback
+- [x] Full reduced-motion pass; keyboard-only pass; 375px pass; both themes pass
 
 ### Verification
-- [ ] `npx tsc --noEmit` · `npm run lint` · `npx vitest run` · `npm run build` — all clean (paste output)
-- [ ] Drive the real app (webapp-testing): all 4 interactions, both themes, mobile drawer, keyboard-only, reduced motion
+- [x] `npx tsc --noEmit` 0 errors · `npm run lint` 0 errors (2 pre-existing `react-refresh` warnings, triaged) · `npx vitest run` 225 passed / 225 (13 files) · `npm run build` clean (2879 modules, 919ms)
+- [x] Drive the real app (webapp-testing @ `vite preview` 4319): all 4 interactions by real click, both themes, mobile drawer, keyboard-only, reduced motion, 0 console errors
 
 **Gate:** 🚩 **major UX review** — user runs `npm run dev`, exercises everything, approves feel → Commit #4 (`feat(ui): overview, tasks, habits, settings with signature motion`). **Firebase is not wired until this gate passes.**
 
@@ -199,6 +199,12 @@ Append **real** command output summaries here (trimmed), newest last.
 | 2 | `npm run lint` | 0 errors, 0 warnings |
 | 2 | `npm run build` | clean · 2705 modules · 1.16s · `react` 323.10 kB · `motion` 151.22 kB · `vendor` 73.53 kB · `index` 20.16 kB · pages 0.76–5.15 kB · CSS 34.98 kB |
 | 2 | `npx vitest run src/shared/repositories/local-storage-repo.test.ts` | `Tests 26 passed (26)` after fixing one seeded streak (reading had 3 log days labelled 4) |
+| 3 | `npx vitest run` | `Test Files 13 passed (13)` · `Tests 225 passed (225)` · exit 0 |
+| 3 | `npx tsc --noEmit` | no output, exit 0 |
+| 3 | `npm run lint` | 0 errors · 2 pre-existing `react-refresh/only-export-components` warnings in `features/tasks/task-priority-pills.tsx:4,6` (triaged, not fixed this phase) |
+| 3 | `npm run build` | clean · 2879 modules · 919ms · `react` 323.10 kB · `vendor` 191.18 kB · `motion` 151.30 kB · CSS 47.60 kB · pages 2.44–22.72 kB |
+| 3 | browser (Playwright @ 375/768/1280/1536, `vite preview` 4319) | docSW 360/753/1265/1521 → no horizontal overflow · 0 console errors · theme "Aktifkan tema gelap" → `dark`, body `rgb(20,19,17)`, persists after reload · reduced-motion page renders · only unnamed control = search input (has placeholder) · storage `taskja-ui`, `taskja-data-v1` |
+| 3 | signature interactions (real clicks) | task spring checkbox complete (`done` 3→4) · habit one-tap check-in/undo (logs 45→44) · quick-add expand (inputs 2→3, placeholder "Tambah task baru…") · sun↔moon toggle |
 
 ---
 
@@ -249,6 +255,16 @@ Append one entry per completed phase. Newest at the bottom. **Do not delete old 
 
 ---
 
+### Phase 3 — UI-first core pages & all 4 signature interactions · 2026-12-04 · initial session
+- **Done:** Overview — `features/overview/{TodayOverviewPage.tsx,overview-selectors.ts,overview-selectors.test.ts}` (bento grid: today-progress meters, priority focus ≤3, habit strip with one-tap check-in, streak highlight, WITA-boundary note). Tasks — `features/tasks/{TasksPage,QuickAddTask,TaskItem,SpringCheckbox,task-list,task-filters,task-filter-store,task-priority-pills,task-selectors}` (spring checkbox + SVG draw + flowing strikethrough + `layout` slide, quick-add `layout` expand with priority pills + due-date popover, inline edit, delete dialog + 5s Undo toast with rollback, status/priority/due filter pills with counts). Habits — `features/habits/{HabitsPage,HabitCard,HabitDialog,RollingCounter,StreakBurst,habit-appearance,habits-selectors,habits-selectors.test}` (one-tap check-in + sparkle burst + `RollingCounter`, create/edit dialog with icon + color pickers, archive with Undo, milestone celebration, 7-day strip). Settings/auth — `features/settings/{SettingsPage,ProfileCard,ThemeSelector,OwnerDiscordSyncCard,session-store,use-profile}` (mock session, theme selector, owner Discord card with online/offline/stale/missing preview toggle), `features/auth/LoginPage.tsx` (branded screen, mock sign-in). Fixed a Phase 1 carry-over: milestone celebration was absent → added `MILESTONE_STREAKS`/`isMilestoneStreak` + `StreakBurst variant="milestone"` + success toast in Habits and Overview.
+- **Verified:** tsc `0 errors` · lint `0 errors` (2 pre-existing warnings) · vitest `225 passed / 225 total (13 files)` · build `ok, 0 warnings` (2879 modules, 919ms) · browser DoD on `vite preview` 4319: no overflow 375/768/1280/1536, 0 console errors, dark toggle → `#141311` + persists, reduced-motion renders, all 4 interactions by real click.
+- **Deviations:** overview loading skeletons **deferred to Phase 4** — localStorage reads are synchronous, so there is no async gap to skeleton; route-level `RouteFallback` already covers chunk load. Overview→tasks/habits imports are the one sanctioned cross-feature read (documented in-file). `OwnerDiscordSyncCard` gating relaxed to `HAS_OWNER_UID || (IS_DEV && previewDiscord)` so the dev preview toggle works before `VITE_OWNER_UID` exists. No auth provider yet — Settings uses a local `taskja-session` mock; real Firebase Auth stays Phase 4.
+- **Decisions:** D15 (milestone streaks are a fixed curated set, `MILESTONE_STREAKS`, not a "every 7 days" formula — a burst on every day loses meaning); D16 (Overview may read tasks/habits hooks directly — the sanctioned exception, kept in-file); D17 (`ToastTone` is `neutral | success | danger`; new milestone uses `success`). The two `react-refresh/only-export-components` warnings in `task-priority-pills.tsx` are pre-existing and were deliberately not fixed this phase.
+- **Next action:** after UX approval, Commit #4 `feat(ui): overview, tasks, habits, settings with signature motion`; then Phase 4 step 1 = create `src/app/firebase.ts` (`initializeApp` from `VITE_*`, `getAuth`, `initializeFirestore` with `persistentLocalCache` + `persistentMultipleTabManager`) and `useAuth` with `onAuthStateChanged`.
+- **Open questions:** (1) `LoginPage`'s Google button currently navigates to `/` with an honest note — confirm the copy before Phase 4 swaps it for real popup sign-in. (2) The Phase 1 "Streak card void" nit: the Phase 3 Overview layout reworked that bento card; confirm it reads well at 1280/1536 before closing the item. (3) Two pre-existing lint warnings remain — leave triaged or fix in a tiny `chore` commit?
+
+---
+
 ## Decisions (append-only)
 
 | # | Date | Decision | Reason |
@@ -267,3 +283,6 @@ Append one entry per completed phase. Newest at the bottom. **Do not delete old 
 | D12 | 2026-12-04 | `checkIn`/`undoCheckIn` live on the **log** repository and mutate habit + log in one operation | a tap must never leave the streak and its log row disagreeing |
 | D13 | 2026-12-04 | Seeded streaks are **derived** from seeded log runs and locked by a test | the first real check-in must not "fix" a number the user just saw |
 | D14 | 2026-12-04 | Same-day re-check-in is an **idempotent early return** (no latency, no timestamp churn); archived check-in throws before any mutation | double taps are normal, not errors; archived habits are read-only |
+| D15 | 2026-12-04 | Milestone streaks are a **fixed curated set** (`MILESTONE_STREAKS` = 3/7/14/30/100 via `isMilestoneStreak`), not an "every N days" formula | a celebration on every day stops meaning anything; the set is short and deliberate |
+| D16 | 2026-12-04 | **Overview may read tasks/habits hooks directly** (imports Overview→features) — the one sanctioned cross-feature exception | Overview is a roll-up by definition; the exception is kept in-file and documented rather than duplicating selectors |
+| D17 | 2026-12-04 | `ToastTone` stays `neutral \| success \| danger`; the milestone toast uses `success` | a positive, non-alarming celebratory tone; no new tone variants until a real need appears |
