@@ -1,11 +1,13 @@
 import { create } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
+import { CATEGORY_ALL } from './task-selectors'
 import type { TaskDueFilter, TaskFilters, TaskPriorityFilter, TaskStatusFilter } from './task-selectors'
 
 export const DEFAULT_TASK_FILTERS: TaskFilters = {
   status: 'active',
   priority: 'all',
   due: 'all',
+  category: CATEGORY_ALL,
   query: '',
 }
 
@@ -13,6 +15,7 @@ type TaskFilterState = TaskFilters & {
   setStatus: (status: TaskStatusFilter) => void
   setPriority: (priority: TaskPriorityFilter) => void
   setDue: (due: TaskDueFilter) => void
+  setCategory: (category: string) => void
   setQuery: (query: string) => void
   reset: () => void
 }
@@ -27,6 +30,7 @@ export const useTaskFilterStore = create<TaskFilterState>()((set) => ({
   setStatus: (status) => set({ status }),
   setPriority: (priority) => set({ priority }),
   setDue: (due) => set({ due }),
+  setCategory: (category) => set({ category }),
   setQuery: (query) => set({ query }),
   reset: () => set(DEFAULT_TASK_FILTERS),
 }))
@@ -38,6 +42,7 @@ export function useTaskFilters(): TaskFilters {
       status: state.status,
       priority: state.priority,
       due: state.due,
+      category: state.category,
       query: state.query,
     })),
   )

@@ -1,10 +1,12 @@
-import { Copy, WifiOff } from 'lucide-react'
+import { Copy, Send, WifiOff } from 'lucide-react'
+import { useState } from 'react'
 import { cn } from '@/shared/lib/utils'
 import { useNow } from '@/shared/hooks/use-now'
 import { useToast } from '@/shared/store/use-toast-store'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { EmptyState } from '@/shared/ui/empty-state'
+import { sendDiscordTestPing } from './discord-ping'
 
 type DiscordSyncDoc = {
   botOnline: boolean
@@ -55,6 +57,7 @@ function formatRelative(iso: string, now: Date): string {
 export function OwnerDiscordSyncCard({ doc = MOCK_DISCORD_SYNC }: OwnerDiscordSyncCardProps) {
   const now = useNow(15_000)
   const { notify } = useToast()
+  const [pending, setPending] = useState(false)
 
   if (doc === null) {
     return (
@@ -77,6 +80,21 @@ export function OwnerDiscordSyncCard({ doc = MOCK_DISCORD_SYNC }: OwnerDiscordSy
         description: 'Salin ID pesan secara manual.',
         tone: 'danger',
       })
+    }
+  }
+
+  const handleTestNotification = async (): Promise<void> => {
+    setPending(true)
+    try {
+      await sendDiscordTestPing()
+      notify({
+        title: 'Pratinjau notifikasi',
+        description:
+          'Pengiriman asli ke channel Discord aktif setelah taskja-bot tersambung (Phase 4).',
+        tone: 'neutral',
+      })
+    } finally {
+      setPending(false)
     }
   }
 
@@ -139,8 +157,25 @@ export function OwnerDiscordSyncCard({ doc = MOCK_DISCORD_SYNC }: OwnerDiscordSy
         </div>
       </dl>
 
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <Badge variant="outline">Pratinjau</Badge>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={pending}
+          onClick={() => {
+            void handleTestNotification()
+          }}
+        >
+          <Send aria-hidden="true" className="size-4" />
+          {pending ? 'Mengirim…' : 'Kirim notifikasi tes'}
+        </Button>
+      </div>
+
       <p className="mt-4 text-[0.6875rem] leading-relaxed text-muted-foreground">
-        Dikelola oleh taskja-bot. Kartu ini hanya bisa dibaca.
+        Dikelola oleh taskja-bot. Kartu ini hanya bisa dibaca. Tombol tes masih pratinjau sampai
+        taskja-bot tersambung di Phase 4.
       </p>
     </div>
   )

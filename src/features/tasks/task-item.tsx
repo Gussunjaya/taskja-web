@@ -1,9 +1,9 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { CalendarDays, Pencil, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { CalendarDays, Pencil, Tag, Trash2 } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
 import { cn } from '@/shared/lib/utils'
-import { springSoft } from '@/shared/motion/presets'
+import { springSnappy, springSoft } from '@/shared/motion/presets'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { DueDatePicker } from './due-date-picker'
@@ -18,33 +18,59 @@ const PRIORITY_BADGE = {
   high: 'warning',
 } as const
 
+/**
+ * How long the strike takes to draw before the row is allowed to slide into the
+ * "Selesai" group, so the two read as two beats: strike, then move.
+ */
+const STRIKE_DRAW_MS = 400
+
 type TaskItemProps = {
   task: Task
   todayKey: string
+  /** Existing category labels, offered as suggestions while editing. */
+  categories: string[]
   onToggle: (task: Task) => void
   onUpdate: (task: Task, patch: TaskPatch) => void
   onRequestDelete: (task: Task) => void
 }
 
-export function TaskItem({ task, todayKey, onToggle, onUpdate, onRequestDelete }: TaskItemProps) {
+export function TaskItem({
+  task,
+  todayKey,
+  categories,
+  onToggle,
+  onUpdate,
+  onRequestDelete,
+}: TaskItemProps) {
   const reduceMotion = useReducedMotion()
   const titleRef = useRef<HTMLInputElement>(null)
+  const categoryListId = useId()
   const [isEditing, setIsEditing] = useState(false)
   const [title, setTitle] = useState(task.title)
   const [notes, setNotes] = useState(task.notes ?? '')
   const [priority, setPriority] = useState<TaskPriority>(task.priority)
   const [dueDate, setDueDate] = useState<string | null>(task.dueDate)
+  const [category, setCategory] = useState(task.category ?? '')
   const [error, setError] = useState<string | null>(null)
+  const [pendingComplete, setPendingComplete] = useState(false)
+  const strikeTimer = useRef<number | null>(null)
 
   useEffect(() => {
     if (isEditing) titleRef.current?.focus()
   }, [isEditing])
+
+  useEffect(() => {
+    return () => {
+      if (strikeTimer.current !== null) window.clearTimeout(strikeTimer.current)
+    }
+  }, [])
 
   const startEditing = (): void => {
     setTitle(task.title)
     setNotes(task.notes ?? '')
     setPriority(task.priority)
     setDueDate(task.dueDate)
+    setCategory(task.category ?? '')
     setError(null)
     setIsEditing(true)
   }
@@ -69,6 +95,7 @@ export function TaskItem({ task, todayKey, onToggle, onUpdate, onRequestDelete }
       notes: notes.trim(),
       priority,
       dueDate,
+      category: category.trim() === '' ? null : category.trim(),
     })
     closeEditing()
   }
@@ -77,6 +104,25 @@ export function TaskItem({ task, todayKey, onToggle, onUpdate, onRequestDelete }
     if (event.key !== 'Escape') return
     event.stopPropagation()
     closeEditing()
+  }
+
+  // The strike is shown the instant the box is checked, but the data commit
+  // (which reorders the row into "Selesai") waits for the draw to finish, so the
+  // two read as separate beats: strike first, then the row slides.
+  const struck = task.completed || pendingComplete
+
+  const handleToggleComplete = (): void => {
+    if (pendingComplete) return
+    if (task.completed || reduceMotion) {
+      onToggle(task)
+      return
+    }
+    setPendingComplete(true)
+    strikeTimer.current = window.setTimeout(() => {
+      onToggle(task)
+      setPendingComplete(false)
+      strikeTimer.current = null
+    }, STRIKE_DRAW_MS)
   }
 
   const overdue = isTaskOverdue(task, todayKey)
@@ -93,9 +139,9 @@ export function TaskItem({ task, todayKey, onToggle, onUpdate, onRequestDelete }
       )}
     >
       <SpringCheckbox
-        checked={task.completed}
-        onChange={() => onToggle(task)}
-        label={`Tandai "${task.title}" sebagai ${task.completed ? 'belum selesai' : 'selesai'}`}
+        checked={struck}
+        onChange={handleToggleComplete}
+        label={`Tandai "${task.title}" sebagai ${struck ? 'belum selesai' : 'selesai'}`}
       />
 
       <div className="min-w-0 flex-1 pt-2.5">
@@ -104,27 +150,36 @@ export function TaskItem({ task, todayKey, onToggle, onUpdate, onRequestDelete }
             <span className="relative inline-block max-w-full">
               <span
                 className={cn(
-                  'break-words text-[0.875rem] font-medium leading-snug transition-colors duration-200',
-                  task.completed ? 'text-muted-foreground' : 'text-foreground',
+                  'break-words text-[0.875rem] font-medium leading-snug transition-colors duration-300',
+                  struck ? 'text-muted-foreground' : 'text-foreground',
                 )}
               >
                 {task.title}
               </span>
+              {/*
+               * A single hairline that draws left → right on check (springSnappy)
+               * and retracts on undo. One bar, one colour: no duplicated text, so
+               * the title stays crisp and readable instead of looking double-scratched.
+               */}
               <motion.span
                 aria-hidden="true"
                 initial={false}
-                className="pointer-events-none absolute inset-0 break-words text-[0.875rem] font-medium leading-snug text-muted-foreground line-through decoration-muted-foreground/60 decoration-[1.5px]"
-                animate={{
-                  clipPath: task.completed ? 'inset(0 0% 0 0)' : 'inset(0 100% 0 0)',
-                }}
-                transition={reduceMotion ? { duration: 0 } : { duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
-              >
-                {task.title}
-              </motion.span>
+                className="pointer-events-none absolute left-0 right-0 top-[calc(50%-0.75px)] h-[1.5px] rounded-full bg-muted-foreground/70"
+                style={{ originX: 0 }}
+                animate={{ scaleX: struck ? 1 : 0 }}
+                transition={reduceMotion ? { duration: 0 } : springSnappy}
+              />
             </span>
 
             <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1">
               <Badge variant={PRIORITY_BADGE[task.priority]}>{TASK_PRIORITY_LABEL[task.priority]}</Badge>
+
+              {task.category ? (
+                <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/50 px-2 py-0.5 text-[0.6875rem] font-medium text-muted-foreground">
+                  <Tag aria-hidden="true" className="size-3" />
+                  {task.category}
+                </span>
+              ) : null}
 
               {dueLabel ? (
                 <span
@@ -153,7 +208,7 @@ export function TaskItem({ task, todayKey, onToggle, onUpdate, onRequestDelete }
             aria-label={`Ubah "${task.title}"`}
             aria-expanded={isEditing}
             onClick={() => (isEditing ? closeEditing() : startEditing())}
-            className="shrink-0 text-muted-foreground opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+            className="shrink-0 text-muted-foreground opacity-100 transition-transform hover:scale-110 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
           >
             <Pencil aria-hidden="true" className="size-4" />
           </Button>
@@ -223,6 +278,27 @@ export function TaskItem({ task, todayKey, onToggle, onUpdate, onRequestDelete }
                     size="md"
                     ariaLabel="Tenggat task"
                   />
+                </div>
+
+                <div>
+                  <label htmlFor={`${categoryListId}-category`} className="sr-only">
+                    Kategori task
+                  </label>
+                  <input
+                    id={`${categoryListId}-category`}
+                    list={categoryListId}
+                    value={category}
+                    onChange={(event) => setCategory(event.target.value)}
+                    maxLength={40}
+                    placeholder="Kategori (opsional)"
+                    autoComplete="off"
+                    className="w-full rounded-xl border border-border bg-card px-3 py-2 text-[0.8125rem] text-foreground placeholder:text-muted-foreground/70 focus-visible:border-ring/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+                  />
+                  <datalist id={categoryListId}>
+                    {categories.map((label) => (
+                      <option key={label} value={label} />
+                    ))}
+                  </datalist>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 pt-0.5">

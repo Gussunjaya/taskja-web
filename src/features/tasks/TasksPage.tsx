@@ -20,7 +20,7 @@ import { QuickAddTask } from './quick-add-task'
 import { TaskFilters } from './task-filters'
 import { useTaskFilterStore, useTaskFilters } from './task-filter-store'
 import { TaskList } from './task-list'
-import { countTaskFacets, selectVisibleTasks } from './task-selectors'
+import { countTaskFacets, getTaskCategoryOptions, selectVisibleTasks } from './task-selectors'
 import { useTasks } from './use-tasks'
 import type { Task, TaskPatch } from './task-schema'
 
@@ -38,6 +38,11 @@ export function TasksPage() {
     [tasks, filters, todayKey],
   )
   const counts = useMemo(() => countTaskFacets(tasks, filters, todayKey), [tasks, filters, todayKey])
+  const categoryOptions = useMemo(() => getTaskCategoryOptions(tasks), [tasks])
+  const categoryLabels = useMemo(
+    () => categoryOptions.map((option) => option.label),
+    [categoryOptions],
+  )
 
   const activeCount = tasks.filter((task) => !task.completed).length
   const completedCount = tasks.length - activeCount
@@ -96,15 +101,16 @@ export function TasksPage() {
         }
       />
 
-      <QuickAddTask nextOrder={nextOrder} onCreate={createTask} />
+      <QuickAddTask nextOrder={nextOrder} categories={categoryLabels} onCreate={createTask} />
 
-      <TaskFilters counts={counts} />
+      <TaskFilters counts={counts} categories={categoryOptions} />
 
       <section aria-label="Daftar task" className="bento px-2 py-3 sm:px-3">
         {visible.length > 0 ? (
           <TaskList
             tasks={visible}
             todayKey={todayKey}
+            categories={categoryLabels}
             onToggle={handleToggle}
             onUpdate={handleUpdate}
             onRequestDelete={setPendingDelete}

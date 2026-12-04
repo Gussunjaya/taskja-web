@@ -9,6 +9,8 @@ export type TaskFilters = {
   status: TaskStatusFilter
   priority: TaskPriorityFilter
   due: TaskDueFilter
+  /** `CATEGORY_ALL`, `CATEGORY_NONE`, or a lowercased category key. */
+  category: string
   /** Free-text match over title and notes. */
   query: string
 }
@@ -47,6 +49,32 @@ export const TASK_DUE_LABELS: Record<TaskDueFilter, string> = {
   today: 'Hari ini',
   upcoming: 'Mendatang',
   none: 'Tanpa tenggat',
+}
+
+/** Sentinel filter values: every task, or only the ones with no category. */
+export const CATEGORY_ALL = '__all__'
+export const CATEGORY_NONE = '__none__'
+
+export type TaskCategoryOption = { key: string; label: string }
+
+/** Categories compare case- and whitespace-insensitively; missing maps to the none sentinel. */
+export function getTaskCategoryKey(category: string | null | undefined): string {
+  if (category == null) return CATEGORY_NONE
+  const trimmed = category.trim()
+  return trimmed === '' ? CATEGORY_NONE : trimmed.toLowerCase()
+}
+
+/** Distinct categories from the current tasks, first-seen label, sorted by label. */
+export function getTaskCategoryOptions(tasks: readonly Task[]): TaskCategoryOption[] {
+  const byKey = new Map<string, string>()
+  for (const task of tasks) {
+    const key = getTaskCategoryKey(task.category)
+    if (key === CATEGORY_NONE || byKey.has(key)) continue
+    byKey.set(key, (task.category ?? '').trim())
+  }
+  return [...byKey.entries()]
+    .map(([key, label]) => ({ key, label }))
+    .sort((left, right) => left.label.localeCompare(right.label))
 }
 
 /**
@@ -95,11 +123,16 @@ function matchesDue(task: Task, due: TaskDueFilter, todayKey: string): boolean {
   return due === 'all' || getTaskDueBucket(task, todayKey) === due
 }
 
+function matchesCategory(task: Task, category: string): boolean {
+  return category === CATEGORY_ALL || getTaskCategoryKey(task.category) === category
+}
+
 export function matchesTaskFilters(task: Task, filters: TaskFilters, todayKey: string): boolean {
   return (
     matchesStatus(task, filters.status) &&
     matchesPriority(task, filters.priority) &&
     matchesDue(task, filters.due, todayKey) &&
+    matchesCategory(task, filters.category) &&
     matchesQuery(task, filters.query)
   )
 }
@@ -124,6 +157,7 @@ function matchesEveryFacetExcept(
   if (skip !== 'status' && !matchesStatus(task, filters.status)) return false
   if (skip !== 'priority' && !matchesPriority(task, filters.priority)) return false
   if (skip !== 'due' && !matchesDue(task, filters.due, todayKey)) return false
+  if (skip !== 'category' && !matchesCategory(task, filters.category)) return false
   if (skip !== 'query' && !matchesQuery(task, filters.query)) return false
   return true
 }
@@ -132,6 +166,7 @@ export type TaskFacetCounts = {
   status: Record<TaskStatusFilter, number>
   priority: Record<TaskPriorityFilter, number>
   due: Record<TaskDueFilter, number>
+  category: Record<string, number>
 }
 
 /**
@@ -147,6 +182,7 @@ export function countTaskFacets(
     status: { all: 0, active: 0, completed: 0 },
     priority: { all: 0, low: 0, medium: 0, high: 0 },
     due: { all: 0, overdue: 0, today: 0, upcoming: 0, none: 0 },
+    category: {},
   }
 
   for (const task of tasks) {
@@ -163,6 +199,12 @@ export function countTaskFacets(
     if (matchesEveryFacetExcept(task, filters, todayKey, 'due')) {
       counts.due.all += 1
       counts.due[getTaskDueBucket(task, todayKey)] += 1
+    }
+
+    if (matchesEveryFacetExcept(task, filters, todayKey, 'category')) {
+      counts.category[CATEGORY_ALL] = (counts.category[CATEGORY_ALL] ?? 0) + 1
+      const key = getTaskCategoryKey(task.category)
+      counts.category[key] = (counts.category[key] ?? 0) + 1
     }
   }
 

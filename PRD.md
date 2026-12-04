@@ -45,8 +45,8 @@ The owner already runs a 24/7 Discord bot (`taskja-bot`) on a VPS as their daily
 | Role | How identified | Sees | Can do |
 | --- | --- | --- | --- |
 | **Regular user** | Any Google account ≠ `VITE_OWNER_UID` | Own tasks, habits, profile, theme | Full CRUD on own data. **No Discord anything.** |
-| **Owner** | `user.uid === import.meta.env.VITE_OWNER_UID` | Everything above **+ read-only Discord Sync Status card** | Same CRUD; cannot write bot meta (client writes denied by rules) |
-| **`taskja-bot`** (external) | Firebase Admin SDK | `users/{ownerUid}/**` | Writes with `origin: "discord"`; writes `meta/discordSync`. Never touched by this repo's code. |
+| **Owner** | `user.uid === import.meta.env.VITE_OWNER_UID` | Everything above **+ read-only Discord Sync Status card + owner-only test-notification button** | Same CRUD; cannot write bot-owned meta except `meta/outboundPing` (the test-ping request doc) |
+| **`taskja-bot`** (external) | Firebase Admin SDK | `users/{ownerUid}/**` | Writes with `origin: "discord"`; writes `meta/discordSync` and `meta/outboundPing.ackedAt`. Never touched by this repo's code. |
 
 Role isolation is a **hard security requirement**, not a UI preference: a non-owner must be unable to read the owner's meta document even if they guess the path.
 
@@ -63,11 +63,11 @@ Role isolation is a **hard security requirement**, not a UI preference: a non-ow
 - Auth loading has a proper full-page skeleton — never a flash of `/login` for a signed-in user.
 
 ### FR-2 · Task Manager
-- **Quick-Add:** one input, `Enter` creates `priority: "medium"`, `dueDate: null`. On focus, `layout` expands to reveal priority pills + due-date picker + optional notes; `Escape` collapses and clears. Empty/whitespace submit is rejected inline.
-- **Edit:** inline edit of title, notes, priority, due date. `Enter` saves, `Escape` cancels and restores the previous value. Optimistic; rolls back with a toast on failure.
+- **Quick-Add:** one input, `Enter` creates `priority: "medium"`, `dueDate: null`, `category: null`. On focus, `layout` expands to reveal priority pills + due-date picker + an optional free-text **category** field (native suggestions from existing categories) + optional notes; `Escape` collapses and clears. Empty/whitespace submit is rejected inline.
+- **Edit:** inline edit of title, notes, priority, due date, category. `Enter` saves, `Escape` cancels and restores the previous value. Optimistic; rolls back with a toast on failure.
 - **Delete:** confirm dialog (desktop) / sheet (mobile), then soft-remove with an **Undo** toast (5s). Undo restores exact prior state.
 - **Complete:** spring-bounce checkbox (`stiffness 500 / damping 24`), SVG checkmark stroke draw, left-to-right flowing strikethrough, then `layout` slide into the Completed group. Un-complete reverses cleanly and restores `completedAt: null`.
-- **Filters:** status (all / active / completed), priority (low/medium/high), plus a due filter (today / overdue / upcoming / no date). Filters live in Zustand and survive navigation within the session.
+- **Filters:** hidden behind a single **Filter** button that expands a panel (animated, reduced-motion-safe, `Escape` closes) containing a search box and the facet pills: status (all / active / completed), priority (low/medium/high), category (all / each existing category / no category), plus a due filter (today / overdue / upcoming / no date). The button carries a count badge of active non-default filters. Filters live in Zustand and survive navigation within the session.
 - **Sorting:** manual `order`, with overdue+high priority surfaced first in Overview only; the Tasks list respects `order` and active filters.
 - **Due date semantics:** stored as `YYYY-MM-DD` **WITA** date-key strings (never UTC timestamps). "Today" is computed from the WITA helper, so the UI and bot agree at all hours.
 
@@ -90,6 +90,7 @@ Role isolation is a **hard security requirement**, not a UI preference: a non-ow
 - Discord-originated writes arrive via `onSnapshot` and render live, with a subtle, non-blocking indicator (e.g. "updated from Discord · just now") for the affected card **only while the change is fresh** (≤ 60s). No browser notification, no sound, no toast storm.
 - Conflict posture: last-write-wins on the document. `habitLogs` avoids conflicts structurally via deterministic IDs. Deletes from Discord remove the row from the UI without a toast about deletes the user didn't perform (only freshness indicator).
 - Owner-only card (`OwnerDiscordSyncCard`) reads `users/{ownerUid}/meta/discordSync` and shows: bot online dot, `lastHeartbeat` relative time, `activeEmbedMessageId` (truncated, copyable), `lastSyncedAt`. Read-only, with an explicit "Managed by taskja-bot" note. Renders a neutral `unavailable` state if the doc is missing or permission-denied — never an error screen.
+- **Owner-only test notification:** a "Kirim notifikasi tes" button on the card. It writes `users/{ownerUid}/meta/outboundPing` = `{ requestId, requestedAt, origin: "web" }`; `taskja-bot` watches that doc and posts a test message to the channel, then writes `ackedAt`. The client holds **no** Discord token and does not call Discord directly. In Phase 3 the button is an honest **preview** (labeled "Pratinjau"): it simulates the round-trip and shows a neutral toast stating the real send activates once taskja-bot is connected (Phase 4) — never a false success.
 
 ### FR-5 · Navigation, Theme & Responsiveness
 - Routes: `/login` (public) · `/` Overview · `/tasks` · `/habits` · `/settings` (protected).
@@ -144,6 +145,7 @@ All user data under `users/{uid}`. No top-level collections other than `users`. 
 | `notes` | string? | ≤ 1000 |
 | `priority` | `"low" \| "medium" \| "high"` | required |
 | `dueDate` | string \| null | `YYYY-MM-DD` WITA, or null |
+| `category` | string \| null | owner-defined free text, ≤ 40, trimmed; empty ⇔ null. Compared/deduplicated case-insensitively |
 | `completed` | boolean | required |
 | `completedAt` | Timestamp \| null | set when completed, null when not |
 | `order` | number | finite, ascending display order |
@@ -184,6 +186,16 @@ All user data under `users/{uid}`. No top-level collections other than `users`. 
 
 **Access:** read only by `auth.uid == ownerUid`; **write denied for all clients**. Non-owner reads must fail closed.
 
+### 6.5.1 `users/{ownerUid}/meta/outboundPing` (owner only)
+| Field | Type | Notes |
+| --- | --- | --- |
+| `requestId` | string | client-generated UUID, one per test request |
+| `requestedAt` | Timestamp | written by client |
+| `origin` | `"web"` | literal — anti-loop tag, same convention as tasks/habits |
+| `ackedAt` | Timestamp? | written by bot once the channel post is sent |
+
+**Access:** the owner's client may **create/update** this doc; read only by `auth.uid == ownerUid`. This is the sole client-writable meta doc (see §6.6.7). Non-owner reads/writes fail closed.
+
 ### 6.6 `firestore.rules` intent (implemented Phase 4)
 1. Default deny.
 2. `users/{uid}` and every subcollection: `request.auth != null && request.auth.uid == uid`.
@@ -191,7 +203,7 @@ All user data under `users/{uid}`. No top-level collections other than `users`. 
 4. Task create/update validation: `title` string 1–160, `priority` in enum, `dueDate` null or `^\d{4}-\d{2}-\d{2}$`, `completed` bool, `order` number, `origin == "web"`, `updatedAt` present.
 5. Habit validation: `name` 1–80, `currentStreak`/`longestStreak` non-negative ints, `longestStreak >= currentStreak`, `origin == "web"`.
 6. `habitLogs` validation: `habitId`/`dateKey` match the document ID, `completed == true`, `origin == "web"`.
-7. `users/{uid}/meta/{doc}`: read only when `uid == ownerUid`; `allow write: if false` for every client. Keep the rule generic enough that any bot-owned meta doc stays locked.
+7. `users/{uid}/meta/{doc}`: read only when `uid == ownerUid`; `allow write: if false` for every client **except `meta/outboundPing`**, where the owner may create/update with `origin == "web"`. Every other bot-owned meta doc stays locked.
 
 ---
 

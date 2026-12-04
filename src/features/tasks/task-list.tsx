@@ -6,6 +6,8 @@ import type { Task, TaskPatch } from './task-schema'
 type TaskListProps = {
   tasks: Task[]
   todayKey: string
+  /** Existing category labels, threaded down to each row's edit form. */
+  categories: string[]
   onToggle: (task: Task) => void
   onUpdate: (task: Task, patch: TaskPatch) => void
   onRequestDelete: (task: Task) => void
@@ -18,7 +20,14 @@ type Entry = { kind: 'task'; task: Task } | { kind: 'divider'; count: number }
  * "Selesai" divider, so Framer's `layout` can animate the slide instead of
  * unmounting the row and losing it.
  */
-export function TaskList({ tasks, todayKey, onToggle, onUpdate, onRequestDelete }: TaskListProps) {
+export function TaskList({
+  tasks,
+  todayKey,
+  categories,
+  onToggle,
+  onUpdate,
+  onRequestDelete,
+}: TaskListProps) {
   const active = tasks.filter((task) => !task.completed)
   const completed = tasks
     .filter((task) => task.completed)
@@ -55,6 +64,7 @@ export function TaskList({ tasks, todayKey, onToggle, onUpdate, onRequestDelete 
               key={entry.task.id}
               task={entry.task}
               todayKey={todayKey}
+              categories={categories}
               onToggle={onToggle}
               onUpdate={onUpdate}
               onRequestDelete={onRequestDelete}

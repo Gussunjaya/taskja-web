@@ -10,7 +10,7 @@ Specs live in `AGENTS.md` (rules/stack) and `PRD.md` (requirements/contracts). T
 
 | | |
 | --- | --- |
-| **Phase** | **3 — complete, awaiting UX approval** |
+| **Phase** | **3 + 4 revisions — complete, awaiting UX approval** |
 | **Next phase** | **4 — Firebase Auth, Firestore real-time sync & security rules** |
 | **Awaiting** | User UX review of Phase 3 (`npm run dev`), then Commit #4 |
 | **Package manager** | npm (pnpm absent) |
@@ -142,6 +142,44 @@ Specs live in `AGENTS.md` (rules/stack) and `PRD.md` (requirements/contracts). T
 
 ---
 
+## Phase 3 Revisions — User-Requested Feedback (category, filter panel, Discord test ping)
+
+**Goal:** apply three review requests on top of Phase 3 without touching the stack or writing Firebase code.
+
+- [x] **R1 — Custom task category:** task gains a free-text `category` field (≤40, trimmed, empty ⇔ null; compared case-insensitively). `task-schema.categorySchema`; repo normalizes `category: parsed.category ?? null` on create and `patch.category === undefined ? (current.category ?? null) : patch.category` on update; `mock-seed` tasks tagged (Projek ×4, Tugas Sekolah ×2, Admin ×2, Rumah ×1, null ×1). Quick-Add + inline edit expose an input with a native `<datalist>` of existing categories; `TaskItem` shows a `Tag` chip. New `task-selectors` facet (`CATEGORY_ALL`/`CATEGORY_NONE`, `getTaskCategoryKey`, `getTaskCategoryOptions`, `category` on `TaskFilters`, category branch in `matchesEveryFacetExcept` + `countTaskFacets`)
+- [x] **R2 — Filter button:** `task-filters.tsx` reworked from always-on pills to a single **Filter** button (`aria-expanded`/`aria-controls`, active-count badge) that expands an animated panel holding a **search box** plus Status / Prioritas / Tenggat / Kategori groups; `Escape` closes; reduced-motion safe
+- [x] **R3 — Discord test button:** owner-only "Kirim notifikasi tes" button on `OwnerDiscordSyncCard` + `discord-ping.ts` seam. Phase 3 = honest **preview** ("Pratinjau" badge, neutral toast stating the real send activates once taskja-bot connects); real path (client writes `meta/outboundPing`, bot echoes) is Phase 4. No Discord token in the client
+- [x] Docs synced: `AGENTS.md` §6 (`category` field, `meta/outboundPing` row + invariant), `PRD.md` §4 role table, FR-2 (category + filter panel), FR-4 (test-notification), §6.2 (`category` row), §6.5.1 (`meta/outboundPing`), §6.6.7 (write carve-out)
+
+### Verification
+- [x] `npx tsc --noEmit` → 0 errors
+- [x] `npm run lint` → 0 errors · same 2 pre-existing `react-refresh/only-export-components` warnings (`task-priority-pills.tsx:4,6`, triaged)
+- [x] `npx vitest run` → `Test Files 14 passed (14)` · `Tests 234 passed (234)` (added category schema, selector, and discord-ping cases)
+- [x] `npm run build` → clean (2880 modules, 2.79s)
+
+**Gate:** ⛔ stop for approval → same Commit #4 as Phase 3 (revisions ride with it) or a follow-up commit; **Firebase is not wired until the Phase 3 gate passes.**
+
+---
+
+## Phase 3 Revision 4 — Single-Line Animated Strikethrough + Smoothness Pass
+
+**Goal:** fix the completed-task scratch (was doubled/ghosted) and add a few restrained smooth interactions. No logic, stack, or Firebase change.
+
+- [x] **R4a — one clean strike that draws left→right:** `task-item.tsx` drops the duplicated-text overlay (which rendered the title a second time, `line-through`, and read as a double scratch). Title now renders **once** and stays fully legible (fades to `text-muted-foreground`, `transition-colors duration-300`); a single 1.5px hairline bar (vertically centred via `top-[calc(50%-0.75px)]`, `originX: 0`) `scaleX`-springs `0 → 1` on check via `springSnappy`, and retracts on undo. Reduced-motion → `{ duration: 0 }`
+- [x] **R4b — two-beat completion (strike, then move):** clicking the box sets a local `pendingComplete` so the strike draws and the box checks **immediately**, while the data commit (`onToggle`) that reorders the row into "Selesai" is deferred by `STRIKE_DRAW_MS = 400`; the row's `layout` slide then plays. Unchecking and reduced-motion stay instant. Timer is cleared on unmount; a failed write rolls back and the bar retracts (optimistic snapshot updated synchronously, so no flicker during the hand-off)
+- [x] **R4c — small smoothness additions:** edit-pencil button gets `transition-transform hover:scale-110`; surrounding motion (list `layout` slide, checkbox spring/SVG draw, edit-form spring, drawer/Quick-Add springs) unchanged
+- [x] Docs synced: `ROADMAP.md` (this section, Current State, handoff, verification)
+
+### Verification
+- [x] `npx tsc --noEmit` → 0 errors
+- [x] `npm run lint` → 0 errors · same 2 pre-existing `react-refresh/only-export-components` warnings (`task-priority-pills.tsx:4,6`, triaged)
+- [x] `npx vitest run` → 234 passed (234) · 0 failed
+- [x] `npm run build` → clean (2880 modules, 2.41s)
+
+**Gate:** ⛔ stop for approval → rides with Commit #4; manual UX check of the strike draw in both themes + reduced motion before commit.
+
+---
+
 ## Phase 4 — Firebase Auth, Firestore Real-Time Sync & Security Rules
 
 **Goal:** swap the repository, keep the UI identical.
@@ -205,6 +243,11 @@ Append **real** command output summaries here (trimmed), newest last.
 | 3 | `npm run build` | clean · 2879 modules · 919ms · `react` 323.10 kB · `vendor` 191.18 kB · `motion` 151.30 kB · CSS 47.60 kB · pages 2.44–22.72 kB |
 | 3 | browser (Playwright @ 375/768/1280/1536, `vite preview` 4319) | docSW 360/753/1265/1521 → no horizontal overflow · 0 console errors · theme "Aktifkan tema gelap" → `dark`, body `rgb(20,19,17)`, persists after reload · reduced-motion page renders · only unnamed control = search input (has placeholder) · storage `taskja-ui`, `taskja-data-v1` |
 | 3 | signature interactions (real clicks) | task spring checkbox complete (`done` 3→4) · habit one-tap check-in/undo (logs 45→44) · quick-add expand (inputs 2→3, placeholder "Tambah task baru…") · sun↔moon toggle |
+| 3-rev | `npx tsc --noEmit` | no output, exit 0 |
+| 3-rev | `npm run lint` | 0 errors · same 2 pre-existing `react-refresh/only-export-components` warnings in `features/tasks/task-priority-pills.tsx:4,6` (triaged) |
+| 3-rev | `npx vitest run` | `Test Files 14 passed (14)` · `Tests 234 passed (234)` · exit 0 |
+| 3-rev | `npm run build` | clean · 2880 modules · 2.79s · `react` 323.10 kB · `vendor` 192.14 kB · `motion` 151.30 kB · CSS 47.56 kB · pages 2.44–25.91 kB |
+| 3-rev | focused runs | `task-schema.test.ts` + `local-storage-repo.test.ts` 45 passed · `task-selectors.test.ts` 19 passed (fixture fixed `proyek`→`PROJEK`) · `discord-ping.test.ts` 1 passed |
 
 ---
 
@@ -265,6 +308,26 @@ Append one entry per completed phase. Newest at the bottom. **Do not delete old 
 
 ---
 
+### Phase 3 Revisions — category, filter panel & Discord test ping · 2026-12-04 · initial session
+- **Done:** R1 category — `task-schema.ts` (`categorySchema`), `local-storage-repo.ts` (create/update normalize absent→null), `mock-seed.ts` (10 tasks tagged), `quick-add-task.tsx` + `task-item.tsx` + `task-list.tsx` + `TasksPage.tsx` (datalist input + `Tag` chip + threading), `task-selectors.ts` (`CATEGORY_ALL`/`CATEGORY_NONE`, `getTaskCategoryKey`, `getTaskCategoryOptions`, `category` facet), `task-filter-store.ts` (`category` + `setCategory`). R2 — `task-filters.tsx` rewritten: single Filter button + animated search/facet panel. R3 — `features/settings/discord-ping.ts` (+ test) and `OwnerDiscordSyncCard.tsx` test button + "Pratinjau" badge. Docs — `AGENTS.md` §6, `PRD.md` §4/FR-2/FR-4/§6.2/§6.5.1/§6.6.7.
+- **Verified:** tsc `0 errors` · lint `0 errors` (2 pre-existing warnings) · vitest `234 passed / 234 total (14 files)` · build `ok, 0 warnings` (2880 modules, 2.79s). No browser run this turn — pure data/UI wiring; the four gates + focused unit runs are the evidence.
+- **Deviations:** none to the locked stack; no new dependency. Category uses a native `<datalist>` instead of a managed list/collection.
+- **Decisions:** D18 (category = free-text + suggestions, model A — no managed list, no new collection), D19 (Discord test = client writes `meta/outboundPing`, bot watches and acks — model a; `meta/discordSync` stays client-write-denied; Phase 3 shows an honest preview), D20 (status/search and all facet pills hidden behind the Filter button — progressive disclosure).
+- **Next action:** after UX approval, Commit #4 (Phase 3 + these revisions); then Phase 4 step 1 = `src/app/firebase.ts` + `useAuth`.
+- **Open questions:** (1) `category` is a plain string today — confirm free-text is enough or whether a curated/managed category list is wanted later. (2) Confirm the Discord test button's preview copy before Phase 4 wires the real `meta/outboundPing` write.
+
+---
+
+### Phase 3 Revision 4 — single-line animated strikethrough + smoothness pass · 2026-12-04 · initial session
+- **Done:** `task-item.tsx` — replaced the duplicated-text `clipPath` strike overlay (title rendered twice with `line-through`, read as a double scratch) with the title rendered **once** (legible, `transition-colors duration-300`) plus a single 1.5px hairline bar, vertically centred (`top-[calc(50%-0.75px)]`, `originX: 0`) that `scaleX`-springs `0→1` on check (`springSnappy`) and retracts on undo; `reduceMotion` → `{ duration: 0 }`. Two-beat completion: local `pendingComplete` shows the strike + checks the box immediately, `onToggle` (the reorder into "Selesai") deferred `STRIKE_DRAW_MS = 400` with a cleaned-up timer, so the row slides only after the line finishes drawing. Edit-pencil `transition-transform hover:scale-110`. `springSnappy` imported from `presets.ts`.
+- **Verified:** tsc `0 errors` · lint `0 errors` (same 2 pre-existing warnings) · vitest `234 passed / 234 total` · build `ok` (2880 modules, 2.41s).
+- **Deviations:** none; no new dependency. Strike bar is a single centred line — wrapped titles strike the **first** line only (task titles are short); a full multi-line strike would need per-line measurement and is not worth it.
+- **Decisions:** D21 (strike = an overlay bar on the real title, not a duplicated line-through element), D22 (completion is two beats — strike plays first, the data commit/reorder is deferred `STRIKE_DRAW_MS` so the row slides after).
+- **Next action:** after UX approval, Commit #4; then Phase 4 step 1 = `src/app/firebase.ts` + `useAuth`.
+- **Open questions:** (1) Confirm the L→R draw speed feels right at the marquee (`springSnappy`). (2) `hover:scale-110` on the pencil is subtle — keep or drop. (3) The 400ms beat before the row moves — comfortable or tweak.
+
+---
+
 ## Decisions (append-only)
 
 | # | Date | Decision | Reason |
@@ -286,3 +349,8 @@ Append one entry per completed phase. Newest at the bottom. **Do not delete old 
 | D15 | 2026-12-04 | Milestone streaks are a **fixed curated set** (`MILESTONE_STREAKS` = 3/7/14/30/100 via `isMilestoneStreak`), not an "every N days" formula | a celebration on every day stops meaning anything; the set is short and deliberate |
 | D16 | 2026-12-04 | **Overview may read tasks/habits hooks directly** (imports Overview→features) — the one sanctioned cross-feature exception | Overview is a roll-up by definition; the exception is kept in-file and documented rather than duplicating selectors |
 | D17 | 2026-12-04 | `ToastTone` stays `neutral \| success \| danger`; the milestone toast uses `success` | a positive, non-alarming celebratory tone; no new tone variants until a real need appears |
+| D18 | 2026-12-04 | Task `category` is **free-text with suggestions** (model A): stored as `string \| null`, native `<datalist>`, compared case-insensitively | owner can invent categories without a managed list or a new collection; keeps the Firestore swap simple |
+| D19 | 2026-12-04 | Discord test ping = client writes `users/{ownerUid}/meta/outboundPing` (model a); bot watches + acks; `meta/discordSync` stays client-write-denied | client never holds a Discord token; the write path is auditable and loop-safe. Phase 3 ships an honest preview only |
+| D20 | 2026-12-04 | Status/search + all facet pills are **hidden behind a single Filter button** (animated panel, `Escape` closes) | reduces on-screen noise on the Tasks page while keeping full filtering one click away |
+| D21 | 2026-12-04 | Completed-task strike = **an overlay hairline bar on the real title** (`scaleX` L→R), not a duplicated `line-through` element | one clean line, title stays crisp/readable, and the draw can be animated; the old duplicate text read as a double scratch |
+| D22 | 2026-12-04 | Completion is **two beats**: strike draws first, the data commit/reorder into "Selesai" is deferred `STRIKE_DRAW_MS = 400` | the user asked for "strike, then move"; deferring only the commit keeps the box responsive and lets the row's `layout` slide play after the line finishes |

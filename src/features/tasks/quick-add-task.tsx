@@ -1,6 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Plus } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
 import { springSoft } from '@/shared/motion/presets'
 import { Button } from '@/shared/ui/button'
@@ -11,6 +11,8 @@ import type { TaskDraft, TaskPriority } from './task-schema'
 type QuickAddTaskProps = {
   /** `max(order) + 1`, computed by the page so the new row lands at the end. */
   nextOrder: number
+  /** Existing category labels, offered as suggestions — the owner can still type a new one. */
+  categories: string[]
   onCreate: (draft: TaskDraft) => Promise<unknown>
 }
 
@@ -18,14 +20,16 @@ type QuickAddTaskProps = {
  * One line by default, a small form on focus. `Escape` collapses and clears,
  * `Enter` submits, and a failed write keeps the typed text so nothing is lost.
  */
-export function QuickAddTask({ nextOrder, onCreate }: QuickAddTaskProps) {
+export function QuickAddTask({ nextOrder, categories, onCreate }: QuickAddTaskProps) {
   const reduceMotion = useReducedMotion()
   const inputRef = useRef<HTMLInputElement>(null)
+  const categoryListId = useId()
   const [expanded, setExpanded] = useState(false)
   const [title, setTitle] = useState('')
   const [notes, setNotes] = useState('')
   const [priority, setPriority] = useState<TaskPriority>('medium')
   const [dueDate, setDueDate] = useState<string | null>(null)
+  const [category, setCategory] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
@@ -34,6 +38,7 @@ export function QuickAddTask({ nextOrder, onCreate }: QuickAddTaskProps) {
     setNotes('')
     setPriority('medium')
     setDueDate(null)
+    setCategory('')
     setError(null)
   }
 
@@ -62,12 +67,14 @@ export function QuickAddTask({ nextOrder, onCreate }: QuickAddTaskProps) {
         notes: notes.trim(),
         priority,
         dueDate,
+        category: category.trim() === '' ? null : category.trim(),
         order: nextOrder,
       })
       setTitle('')
       setNotes('')
       setPriority('medium')
       setDueDate(null)
+      setCategory('')
       setExpanded(false)
     } catch (cause) {
       setError(
@@ -147,6 +154,27 @@ export function QuickAddTask({ nextOrder, onCreate }: QuickAddTaskProps) {
                   size="md"
                   ariaLabel="Tenggat task baru"
                 />
+              </div>
+
+              <div>
+                <label htmlFor={`${categoryListId}-category`} className="sr-only">
+                  Kategori task baru
+                </label>
+                <input
+                  id={`${categoryListId}-category`}
+                  list={categoryListId}
+                  value={category}
+                  onChange={(event) => setCategory(event.target.value)}
+                  maxLength={40}
+                  placeholder="Kategori (opsional)"
+                  autoComplete="off"
+                  className="w-full rounded-xl border border-border bg-card px-3 py-2 text-[0.8125rem] text-foreground placeholder:text-muted-foreground/70 focus-visible:border-ring/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+                />
+                <datalist id={categoryListId}>
+                  {categories.map((label) => (
+                    <option key={label} value={label} />
+                  ))}
+                </datalist>
               </div>
 
               <label className="block">

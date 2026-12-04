@@ -12,12 +12,21 @@ const titleSchema = z
 
 const orderSchema = z.number().refine(Number.isFinite, 'Urutan harus angka terbatas')
 
+/** Free-text label so the owner can invent categories; empty means "tanpa kategori". */
+const categorySchema = z
+  .string()
+  .trim()
+  .max(40, 'Kategori maksimal 40 karakter')
+  .nullable()
+  .optional()
+
 /** What the UI collects. Server-owned fields are added by the repository. */
 export const taskDraftSchema = z.object({
   title: titleSchema,
   notes: z.string().max(1000, 'Catatan maksimal 1000 karakter').optional(),
   priority: z.enum(TASK_PRIORITIES),
   dueDate: dateKeySchema.nullable(),
+  category: categorySchema,
   order: orderSchema,
 })
 

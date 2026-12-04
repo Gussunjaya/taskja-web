@@ -119,16 +119,18 @@ Root path for all user data: `users/{uid}`.
 | Path | Kind | Key fields |
 | --- | --- | --- |
 | `users/{uid}` | doc | `displayName`, `email`, `photoURL`, `theme`, `timezone: "Asia/Makassar"`, `createdAt`, `updatedAt` |
-| `users/{uid}/tasks/{taskId}` | subcollection | `title` 1–160, `notes?`, `priority: low\|medium\|high`, `dueDate: "YYYY-MM-DD"\|null`, `completed`, `completedAt`, `order`, `origin`, `createdAt`, `updatedAt` |
+| `users/{uid}/tasks/{taskId}` | subcollection | `title` 1–160, `notes?`, `priority: low\|medium\|high`, `dueDate: "YYYY-MM-DD"\|null`, `category: string ≤40 \| null`, `completed`, `completedAt`, `order`, `origin`, `createdAt`, `updatedAt` |
 | `users/{uid}/habits/{habitId}` | subcollection | `name` 1–80, `icon`, `color`, `archived`, `currentStreak`, `longestStreak`, `lastCompletedDate`, `origin`, `createdAt`, `updatedAt` |
 | `users/{uid}/habitLogs/{habitId}_{YYYY-MM-DD}` | subcollection | `habitId`, `dateKey`, `completed`, `origin`, `checkedInAt` |
 | `users/{ownerUid}/meta/discordSync` | doc | `botOnline`, `lastHeartbeat`, `activeEmbedMessageId`, `lastSyncedAt` |
+| `users/{ownerUid}/meta/outboundPing` | doc | `requestId`, `requestedAt`, `origin: "web"`, `ackedAt?` |
 
 **Sync invariants (must never be broken):**
 - Every web write sets `origin: "web"` **and** `updatedAt`. `taskja-bot` notifies Discord only for `origin === "web"`, so the tag is the anti-loop guard.
 - Writes from the bot carry `origin: "discord"` and must appear live in the web UI via `onSnapshot` — **no browser notifications**.
 - `habitLogs` doc IDs are deterministic: `${habitId}_${dateKeyWita}` → simultaneous web + Discord check-ins cannot duplicate.
 - `meta/discordSync` is **read-only on the client** (`allow write: if false`); only the Admin SDK writes it. Visible only when `user.uid === import.meta.env.VITE_OWNER_UID`.
+- `meta/outboundPing` is the **client-writable** test-notification channel: the owner's web app writes `{ requestId, requestedAt, origin: "web" }`, `taskja-bot` watches it and posts to the Discord channel, then writes `ackedAt`. The client never holds a Discord token. Owner-only.
 
 ---
 

@@ -66,6 +66,22 @@ describe('taskDraftSchema', () => {
   it('rejects notes longer than 1000 characters', () => {
     expect(taskDraftSchema.safeParse({ ...draft, notes: 'a'.repeat(1001) }).success).toBe(false)
   })
+
+  it('accepts a category and a null category', () => {
+    expect(taskDraftSchema.safeParse({ ...draft, category: 'Projek' }).success).toBe(true)
+    expect(taskDraftSchema.safeParse({ ...draft, category: null }).success).toBe(true)
+  })
+
+  it('trims the category', () => {
+    expect(taskDraftSchema.parse({ ...draft, category: '  Tugas Sekolah  ' }).category).toBe(
+      'Tugas Sekolah',
+    )
+  })
+
+  it('accepts a 40-character category and rejects 41', () => {
+    expect(taskDraftSchema.safeParse({ ...draft, category: 'a'.repeat(40) }).success).toBe(true)
+    expect(taskDraftSchema.safeParse({ ...draft, category: 'a'.repeat(41) }).success).toBe(false)
+  })
 })
 
 describe('taskSchema', () => {
