@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import {
+  addDaysToKey,
+  diffInDaysKeys,
   formatWitaClockLine,
+  formatWitaDate,
   formatWitaLongDate,
   formatWitaShortDate,
   formatWitaTime,
   getWitaDateKey,
+  getWitaDayStart,
   getWitaGreeting,
   getWitaHour,
+  getWitaNowParts,
+  isWitaDateKey,
+  parseDateKey,
 } from './wita-date'
 
 /**
@@ -83,5 +90,151 @@ describe('formatters', () => {
 
   it('composes the canonical clock line', () => {
     expect(formatWitaClockLine(midMorning)).toBe('Jumat, 4 Desember 2026 · 09.41 WITA')
+  })
+})
+
+describe('getWitaDayStart', () => {
+  it('returns 16:00 UTC of the previous day for a WITA morning', () => {
+    expect(getWitaDayStart(new Date('2026-12-04T01:41:00.000Z')).toISOString()).toBe(
+      '2026-12-03T16:00:00.000Z',
+    )
+  })
+
+  it('still belongs to the same WITA day one second before midnight', () => {
+    expect(getWitaDayStart(new Date('2026-12-04T15:59:59.999Z')).toISOString()).toBe(
+      '2026-12-03T16:00:00.000Z',
+    )
+  })
+
+  it('rolls over exactly at 16:00 UTC', () => {
+    expect(getWitaDayStart(new Date('2026-12-04T16:00:00.000Z')).toISOString()).toBe(
+      '2026-12-04T16:00:00.000Z',
+    )
+  })
+})
+
+describe('parseDateKey', () => {
+  it('splits a valid key into numbers', () => {
+    expect(parseDateKey('2026-12-04')).toEqual({ year: 2026, month: 12, day: 4 })
+  })
+
+  it('accepts a real leap day', () => {
+    expect(parseDateKey('2028-02-29')).toEqual({ year: 2028, month: 2, day: 29 })
+  })
+
+  it.each([
+    '2026-2-4',
+    '2026-02-30',
+    '2027-02-29',
+    '1900-02-29',
+    '2026-13-01',
+    '2026-00-10',
+    'not-a-date',
+    '2026-12-04T00:00:00Z',
+    '',
+  ])('rejects %s with a RangeError', (bad) => {
+    expect(() => parseDateKey(bad)).toThrow(RangeError)
+  })
+})
+
+describe('isWitaDateKey', () => {
+  it('accepts a well-formed calendar key', () => {
+    expect(isWitaDateKey('2026-12-04')).toBe(true)
+  })
+
+  it('rejects an impossible calendar day', () => {
+    expect(isWitaDateKey('2026-02-30')).toBe(false)
+  })
+
+  it('rejects a non-string value', () => {
+    expect(isWitaDateKey(20261204)).toBe(false)
+  })
+})
+
+describe('addDaysToKey', () => {
+  it('returns the same key for zero days', () => {
+    expect(addDaysToKey('2026-12-04', 0)).toBe('2026-12-04')
+  })
+
+  it('crosses a month boundary', () => {
+    expect(addDaysToKey('2026-12-31', 1)).toBe('2027-01-01')
+  })
+
+  it('crosses a year boundary backwards', () => {
+    expect(addDaysToKey('2027-01-01', -1)).toBe('2026-12-31')
+  })
+
+  it('lands on a leap day', () => {
+    expect(addDaysToKey('2028-02-28', 1)).toBe('2028-02-29')
+  })
+
+  it('skips the missing 29 February of a non-leap year', () => {
+    expect(addDaysToKey('2027-02-28', 1)).toBe('2027-03-01')
+  })
+
+  it('handles a negative multi-week jump', () => {
+    expect(addDaysToKey('2026-03-01', -14)).toBe('2026-02-15')
+  })
+})
+
+describe('diffInDaysKeys', () => {
+  it('counts forward days', () => {
+    expect(diffInDaysKeys('2026-12-01', '2026-12-04')).toBe(3)
+  })
+
+  it('counts backwards days as negative', () => {
+    expect(diffInDaysKeys('2026-12-04', '2026-12-01')).toBe(-3)
+  })
+
+  it('returns zero for the same key', () => {
+    expect(diffInDaysKeys('2026-12-04', '2026-12-04')).toBe(0)
+  })
+
+  it('counts the leap day exactly once', () => {
+    expect(diffInDaysKeys('2028-02-28', '2028-03-01')).toBe(2)
+  })
+
+  it('spans a year boundary', () => {
+    expect(diffInDaysKeys('2026-12-31', '2027-01-02')).toBe(2)
+  })
+})
+
+describe('getWitaNowParts', () => {
+  it('splits the shifted instant into numeric parts', () => {
+    expect(getWitaNowParts(new Date('2026-12-04T01:41:30.000Z'))).toEqual({
+      dateKey: '2026-12-04',
+      hour: 9,
+      minute: 41,
+      second: 30,
+    })
+  })
+
+  it('reports midnight as hour 0, not 24', () => {
+    const parts = getWitaNowParts(new Date('2026-12-03T16:00:00.000Z'))
+    expect(parts).toEqual({ dateKey: '2026-12-04', hour: 0, minute: 0, second: 0 })
+  })
+})
+
+describe('formatWitaDate', () => {
+  const todayKey = '2026-12-04'
+
+  it('names today', () => {
+    expect(formatWitaDate(todayKey, todayKey)).toBe('Hari ini')
+  })
+
+  it('names yesterday', () => {
+    expect(formatWitaDate('2026-12-03', todayKey)).toBe('Kemarin')
+  })
+
+  it('names tomorrow', () => {
+    expect(formatWitaDate('2026-12-05', todayKey)).toBe('Besok')
+  })
+
+  it('falls back to a short absolute date', () => {
+    expect(formatWitaDate('2026-12-11', todayKey)).toBe('11 Des 2026')
+  })
+
+  it('keeps the year when the day is in another year', () => {
+    expect(formatWitaDate('2025-12-31', todayKey)).toBe('31 Des 2025')
   })
 })

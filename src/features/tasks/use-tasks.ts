@@ -1,0 +1,39 @@
+import { useMemo, useSyncExternalStore } from 'react'
+import { getRepositories } from '@/shared/repositories'
+import type { TaskRepository } from '@/shared/repositories/types'
+import type { Task } from './task-schema'
+
+export type TasksController = {
+  tasks: Task[]
+  createTask: TaskRepository['createTask']
+  updateTask: TaskRepository['updateTask']
+  deleteTask: TaskRepository['deleteTask']
+  restoreTask: TaskRepository['restoreTask']
+}
+
+/**
+ * The only way the task UI reads and writes task data.
+ *
+ * `useSyncExternalStore` keeps the snapshot referentially stable between writes
+ * (no torn renders) and lets the same code work unchanged when Phase 4 swaps in
+ * Firestore `onSnapshot`. Mutations come straight from the repository, which
+ * already owns the optimistic-then-rollback behaviour.
+ */
+export function useTasks(repository: TaskRepository = getRepositories().tasks): TasksController {
+  const tasks = useSyncExternalStore(
+    repository.subscribe,
+    repository.getSnapshot,
+    repository.getSnapshot,
+  )
+
+  return useMemo(
+    () => ({
+      tasks,
+      createTask: repository.createTask,
+      updateTask: repository.updateTask,
+      deleteTask: repository.deleteTask,
+      restoreTask: repository.restoreTask,
+    }),
+    [tasks, repository],
+  )
+}

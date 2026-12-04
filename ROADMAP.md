@@ -10,13 +10,13 @@ Specs live in `AGENTS.md` (rules/stack) and `PRD.md` (requirements/contracts). T
 
 | | |
 | --- | --- |
-| **Phase** | **1 — complete, awaiting approval** |
-| **Next phase** | **2 — Domain schemas, WITA streak engine (tested) & mock repository** |
-| **Awaiting** | User approval of Phase 1, then `git init` + Commit #1 + Commit #2 |
+| **Phase** | **2 — complete, awaiting approval** |
+| **Next phase** | **3 — UI-first core pages & all 4 signature interactions** |
+| **Awaiting** | User approval of Phase 2, then Commit #3 |
 | **Package manager** | npm (pnpm absent) |
 | **Firebase** | not wired (by design — Phase 4) |
-| **Active repository** | none yet (mock `localStorage` arrives in Phase 2) |
-| **Blocking decisions** | none — Phase 1 ran on Tailwind v4, see D5 |
+| **Active repository** | `localStorage` mock behind `RepositoryBundle` (`mode: 'local'`) |
+| **Blocking decisions** | none — see D10 for the timestamp boundary |
 
 **Status legend:** `[x]` done & verified · `[ ]` todo · `[~]` in progress · `[!]` blocked
 
@@ -81,24 +81,26 @@ Specs live in `AGENTS.md` (rules/stack) and `PRD.md` (requirements/contracts). T
 **Goal:** the entire data layer, proven by tests, before any pixel depends on it.
 
 ### Time & math
-- [ ] `src/shared/lib/wita-date.ts`: `getWitaDateKey(date = new Date())`, `getWitaDayStart`, `parseDateKey`, `addDaysToKey`, `diffInDaysKeys`, `getWitaNowParts`, `formatWitaDate` — implement with `Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' })`; UTC+8 has no DST, so day math is key-based, never ms-based
-- [ ] `src/shared/lib/wita-date.test.ts`: 23:59 vs 00:01 WITA boundary, UTC input crossing midnight, month/year rollover, leap day, `addDaysToKey` across DST-free year boundary
-- [ ] `src/features/habits/streak-engine.ts`: `computeNextStreak`, `applyCheckIn`, `applyUndoCheckIn`, `recomputeFromLogs`, `isStreakAtRisk`
-- [ ] `src/features/habits/streak-engine.test.ts`: first check-in = 1 · consecutive = +1 · same-day = no-op · gap ≥2 days = reset to 1 · undo after yesterday = restore prior · undo after gap = 0 · `longestStreak` never decreases · archived habits excluded · multi-log recompute matches incremental result
-- [ ] `src/shared/lib/origin.ts` + test: `shouldNotifyBot(origin)`, `withWebOrigin(payload)` stamping `origin: "web"` + `updatedAt`, rejects `"discord"` from client path
-- [ ] Zod schemas + tests: `task-schema.ts` (title 1–160 trimmed, priority enum, `dueDate` regex, `order` finite), `habit-schema.ts` (name 1–80, `longest >= current`), `habit-log-schema.ts` (doc-ID ↔ fields consistency), `profile-schema.ts`
+- [x] `src/shared/lib/wita-date.ts`: `getWitaDateKey(date = new Date())`, `getWitaDayStart`, `parseDateKey`, `addDaysToKey`, `diffInDaysKeys`, `getWitaNowParts`, `formatWitaDate` — `Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' })`; UTC+8 has no DST, so day math is key-based, never ms-based. `parseDateKey` avoids `Date.UTC`'s 0–99 year mapping via `setUTCFullYear`
+- [x] `src/shared/lib/wita-date.test.ts`: 23:59 vs 00:01 WITA boundary, UTC input crossing midnight, month/year rollover, leap day, `addDaysToKey` across DST-free year boundary
+- [x] `src/features/habits/streak-engine.ts`: `computeNextStreak`, `applyCheckIn`, `applyUndoCheckIn`, `recomputeFromLogs`, `isStreakAtRisk`
+- [x] `src/features/habits/streak-engine.test.ts`: first check-in = 1 · consecutive = +1 · same-day = no-op · gap ≥2 days = reset to 1 · undo after yesterday = restore prior · undo after gap = 0 · `longestStreak` never decreases · archived habits excluded · multi-log recompute matches incremental result
+- [x] `src/shared/lib/origin.ts` + test: `shouldNotifyBot(origin)`, `withWebOrigin(payload)` stamping `origin: "web"` + `updatedAt`, rejects `"discord"` from client path
+- [x] Zod schemas + tests: `task-schema.ts` (title 1–160 trimmed, priority enum, `dueDate` regex, `order` finite), `habit-schema.ts` (name 1–80, `longest >= current`), `habit-log-schema.ts` (doc-ID ↔ fields consistency), `profile-schema.ts`; shared primitives in `shared/lib/schema-primitives.ts`
 
 ### Repository layer
-- [ ] `src/shared/repositories/types.ts`: `TaskRepository`, `HabitRepository`, `HabitLogRepository`, `ProfileRepository`, `RepositoryBundle`; all methods async, `subscribe*` returns `Unsubscribe`
-- [ ] `src/shared/repositories/mock-seed.ts`: realistic seed (2–3 weeks of habit history with believable streaks, 8–12 tasks across priorities/dates, a couple completed, one overdue, one due today) — **no Lorem Ipsum**
-- [ ] `src/shared/repositories/local-storage-repo.ts`: versioned storage key, seeding on first run, deterministic IDs (`crypto.randomUUID`), `updateTask` merges + bumps `updatedAt`, simulated latency (~120–250ms) + injectable failure hook for rollback testing
-- [ ] `src/shared/repositories/index.ts`: active-repo factory (env-driven; mock in Phases 1–3)
-- [ ] Feature hooks `useTasks()` / `useHabits()` subscribing via repo, exposing optimistic mutations + rollback
+- [x] `src/shared/repositories/types.ts`: `TaskRepository`, `HabitRepository`, `HabitLogRepository`, `ProfileRepository`, `ReadableStore<T>`, `RepositoryBundle`; all mutations async, `subscribe` returns `Unsubscribe` and replays the current snapshot
+- [x] `src/shared/repositories/mock-seed.ts`: 10 Indonesian tasks (2 high, 1 overdue, 2 due today, 2 done) + 5 habits with 45 logs; every seeded `currentStreak`/`longestStreak` is *derived* from its log run and asserted by a test — no Lorem Ipsum, no drift on first check-in
+- [x] `src/shared/repositories/local-storage-repo.ts`: `taskja-data-v1` with `version: 1` + strict Zod revalidation (corrupt/unknown payload reseeds), seeding on first run, `crypto.randomUUID` (with `getRandomValues` v4 fallback), field-by-field merge + fresh `updatedAt` on every write, simulated latency (default 180ms) and `failWrites` injection; `optimistic()` applies → resolves → commits **or** rolls back both memory and storage, then re-emits
+- [x] `src/shared/repositories/index.ts`: memoized active-repo factory (`mode: 'local'` for Phases 1–3)
+- [x] Feature hooks: `src/features/tasks/use-tasks.ts` (`useTasks`), `src/features/habits/use-habits.ts` (`useHabits`, `useHabitLogs`) — `useSyncExternalStore` with a stable snapshot and an injectable repository, mutations taken from the repo so optimistic/rollback is not duplicated in the UI
+- [x] Tests: `local-storage-repo.test.ts` (26), `use-tasks.test.tsx` (5), `use-habits.test.tsx` (5) cover seeding/reseed/cross-instance persistence, optimistic visibility, rollback, restore-without-restamp, seeded-streak consistency, archived check-in, and check-in/undo across both collections
 
 ### Verification
-- [ ] `npx vitest run` → all green (paste summary incl. file/test counts)
-- [ ] `npx tsc --noEmit` → 0 errors
-- [ ] `npm run build` → success
+- [x] `npx vitest run` → `Test Files 10 passed (10)` · `Tests 183 passed (183)`
+- [x] `npx tsc --noEmit` → 0 errors
+- [x] `npm run lint` → 0 errors, 0 warnings
+- [x] `npm run build` → success (2705 modules, 1.16s)
 
 **Gate:** ⛔ stop for approval → Commit #3 (`feat(data): wita date + streak engine with tests and mock repository`)
 
@@ -192,6 +194,11 @@ Append **real** command output summaries here (trimmed), newest last.
 | 1 | `npx vitest run` | `Test Files 1 passed (1)` · `Tests 21 passed (21)` · exit 0 |
 | 1 | `npm run build` | clean, 0 warnings · `react` 323.10 kB · `motion` 151.22 kB · `vendor` 73.53 kB · `index` 19.96 kB · pages 0.76–5.15 kB · CSS 34.78 kB |
 | 1 | browser (Playwright @ 1440/375/768/1280/1536) | 0 console errors · dark toggle → `#141311` and persists · sidebar 268→80 px persisted · drawer focus-in + `Escape` + route-close · tab order skip→brand→nav · reduced motion honoured · no overflow at any width |
+| 2 | `npx vitest run` | `Test Files 10 passed (10)` · `Tests 183 passed (183)` · exit 0 |
+| 2 | `npx tsc --noEmit` | no output, exit 0 |
+| 2 | `npm run lint` | 0 errors, 0 warnings |
+| 2 | `npm run build` | clean · 2705 modules · 1.16s · `react` 323.10 kB · `motion` 151.22 kB · `vendor` 73.53 kB · `index` 20.16 kB · pages 0.76–5.15 kB · CSS 34.98 kB |
+| 2 | `npx vitest run src/shared/repositories/local-storage-repo.test.ts` | `Tests 26 passed (26)` after fixing one seeded streak (reading had 3 log days labelled 4) |
 
 ---
 
@@ -232,6 +239,16 @@ Append one entry per completed phase. Newest at the bottom. **Do not delete old 
 
 ---
 
+### Phase 2 — Domain schemas, WITA streak engine & mock repository · 2026-12-04 · initial session
+- **Done:** time/math — `shared/lib/wita-date.ts` (+ test), `shared/lib/origin.ts` (+ test), `shared/lib/schema-primitives.ts`, `features/habits/streak-engine.ts` (+ test); schemas — `features/tasks/task-schema.ts`, `features/habits/habit-schema.ts`, `features/habits/habit-log-schema.ts`, `shared/repositories/profile-schema.ts` (all tested); data layer — `shared/repositories/{types,mock-seed,local-storage-repo,index}.ts` (+ `local-storage-repo.test.ts`, 26 tests); hooks — `features/tasks/use-tasks.ts`, `features/habits/use-habits.ts` (+ 10 tests).
+- **Verified:** tsc `0 errors` · lint `0 errors, 0 warnings` · vitest `183 passed / 183 total (10 files)` · build `ok, 0 warnings` (2705 modules, 1.16s). Tests are pure logic + `renderHook`; no browser run this phase (no UI change).
+- **Deviations:** none to the locked stack. Zod contracts gained a shared primitives module (`schema-primitives.ts`) instead of duplicating regexes. `restoreTask` was added to `TaskRepository` (Undo toast needs an exact re-insert; updating a deleted id is impossible).
+- **Decisions:** D10 (ISO-8601 ms strings at the repository boundary; Firestore converts to `Timestamp` in Phase 4), D11 (hooks use `useSyncExternalStore` with an injectable repository — `react-hooks/set-state-in-effect` makes an effect-synced store a lint error, and this keeps the Firestore swap a one-file change), D12 (one check-in = habit streak + deterministic log row, owned by the log repository). Seeded streaks are *derived* from seeded logs and locked by a test.
+- **Next action:** Phase 3 step 1 = build `features/overview` bento cards on `useTasks`/`useHabits` (today progress, priority focus ≤3, habit strip with one-tap check-in, streak highlight), then the four signature interactions; the repo stays on mock data.
+- **Open questions:** (1) The Phase 1 cosmetic nit (Streak card `0` bottom-aligned beside "Fokus prioritas") is still open and now lands in Phase 3 — fix the card's vertical rhythm there, not in the data layer. (2) `useHabitLogs` currently returns every log; if the Phase 3 streak grid only needs the last ~30 days, add a windowed selector there rather than fetching less from the repository.
+
+---
+
 ## Decisions (append-only)
 
 | # | Date | Decision | Reason |
@@ -245,3 +262,8 @@ Append one entry per completed phase. Newest at the bottom. **Do not delete old 
 | D7 | 2026-12-04 | Pages code-split via `src/app/lazy-pages.tsx`, not `router.tsx` | keeps `router.tsx` Fast-Refresh clean; shell stays mounted during navigation |
 | D8 | 2026-12-04 | Routes unguarded until Phase 4 | no auth provider exists yet; a guard would dead-end `/login` |
 | D9 | 2026-12-04 | WITA date primitives tested in Phase 1, earlier than planned | the streak engine must not be built on unverified day math |
+| D10 | 2026-12-04 | Domain timestamps are **millisecond ISO-8601 strings** (`YYYY-MM-DDTHH:mm:ss.sssZ`) at the repository boundary | one shape for localStorage and tests; the Firestore adapter converts to/from `Timestamp` in Phase 4 |
+| D11 | 2026-12-04 | Data hooks use `useSyncExternalStore` and accept an **injectable repository** (default = active bundle) | keeps snapshots referentially stable, avoids `set-state-in-effect`, and makes the Firestore swap a one-file change |
+| D12 | 2026-12-04 | `checkIn`/`undoCheckIn` live on the **log** repository and mutate habit + log in one operation | a tap must never leave the streak and its log row disagreeing |
+| D13 | 2026-12-04 | Seeded streaks are **derived** from seeded log runs and locked by a test | the first real check-in must not "fix" a number the user just saw |
+| D14 | 2026-12-04 | Same-day re-check-in is an **idempotent early return** (no latency, no timestamp churn); archived check-in throws before any mutation | double taps are normal, not errors; archived habits are read-only |
