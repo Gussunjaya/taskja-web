@@ -3,6 +3,7 @@ import { Archive, ArchiveRestore, Check, Flame, Pencil, TriangleAlert } from 'lu
 import { cn } from '@/shared/lib/utils'
 import { springSnappy, springSoft } from '@/shared/motion/presets'
 import { Button } from '@/shared/ui/button'
+import { DiscordSyncBadge } from '@/shared/ui/discord-sync-badge'
 import { formatWitaDate } from '@/shared/lib/wita-date'
 import { HABIT_COLOR_TOKENS, HABIT_ICON_COMPONENTS } from './habit-appearance'
 import { isStreakAtRisk } from './streak-engine'
@@ -74,6 +75,7 @@ export function HabitCard({
                 Hampir putus
               </span>
             ) : null}
+            <DiscordSyncBadge origin={habit.origin} updatedAt={habit.updatedAt} />
           </div>
         </div>
 

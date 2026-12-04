@@ -1,6 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import { getRepositories } from '@/shared/repositories'
 import type { TaskRepository } from '@/shared/repositories/types'
+import { useRepositoryBundle } from '@/shared/repositories/use-repositories'
 import type { Task } from './task-schema'
 
 export type TasksController = {
@@ -19,21 +20,19 @@ export type TasksController = {
  * Firestore `onSnapshot`. Mutations come straight from the repository, which
  * already owns the optimistic-then-rollback behaviour.
  */
-export function useTasks(repository: TaskRepository = getRepositories().tasks): TasksController {
-  const tasks = useSyncExternalStore(
-    repository.subscribe,
-    repository.getSnapshot,
-    repository.getSnapshot,
-  )
+export function useTasks(repository?: TaskRepository): TasksController {
+  const bundle = useRepositoryBundle()
+  const active = repository ?? bundle?.tasks ?? getRepositories().tasks
+  const tasks = useSyncExternalStore(active.subscribe, active.getSnapshot, active.getSnapshot)
 
   return useMemo(
     () => ({
       tasks,
-      createTask: repository.createTask,
-      updateTask: repository.updateTask,
-      deleteTask: repository.deleteTask,
-      restoreTask: repository.restoreTask,
+      createTask: active.createTask,
+      updateTask: active.updateTask,
+      deleteTask: active.deleteTask,
+      restoreTask: active.restoreTask,
     }),
-    [tasks, repository],
+    [tasks, active],
   )
 }

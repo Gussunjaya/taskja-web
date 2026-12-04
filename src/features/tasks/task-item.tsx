@@ -6,6 +6,7 @@ import { cn } from '@/shared/lib/utils'
 import { springSnappy, springSoft } from '@/shared/motion/presets'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
+import { DiscordSyncBadge } from '@/shared/ui/discord-sync-badge'
 import { DueDatePicker } from './due-date-picker'
 import { SpringCheckbox } from './spring-checkbox'
 import { TASK_PRIORITY_LABEL, TaskPriorityPills } from './task-priority-pills'
@@ -192,6 +193,8 @@ export function TaskItem({
                   {dueLabel}
                 </span>
               ) : null}
+
+              <DiscordSyncBadge origin={task.origin} updatedAt={task.updatedAt} />
             </div>
 
             {task.notes ? (

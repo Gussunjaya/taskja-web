@@ -6,18 +6,19 @@ import { applyCheckIn, applyUndoCheckIn } from '@/features/habits/streak-engine'
 import type { StreakState } from '@/features/habits/streak-engine'
 import { taskDraftSchema, taskSchema } from '@/features/tasks/task-schema'
 import type { Task, TaskDraft, TaskPatch } from '@/features/tasks/task-schema'
+import { createId } from '@/shared/lib/id'
 import { withWebOrigin } from '@/shared/lib/origin'
 import { getWitaDateKey } from '@/shared/lib/wita-date'
 import { createBlankProfile, createMockProfile, createMockSeed } from './mock-seed'
 import { profileSchema } from './profile-schema'
 import type { Profile } from './profile-schema'
+import { createStore } from './store'
 import type {
   CheckInResult,
   HabitLogRepository,
   HabitRepository,
   ProfilePatch,
   ProfileRepository,
-  ReadableStore,
   RepositoryBundle,
   TaskRepository,
 } from './types'
@@ -62,30 +63,6 @@ type PersistedPayload = {
   habits: Habit[]
   habitLogs: HabitLog[]
   profile: Profile | null
-}
-
-type InternalStore<T> = ReadableStore<T> & { set: (next: T) => void }
-
-function createStore<T>(initial: T): InternalStore<T> {
-  let value = initial
-  const listeners = new Set<(state: T) => void>()
-
-  return {
-    getSnapshot: () => value,
-    subscribe(listener) {
-      listeners.add(listener)
-      // Replay immediately: a hook that mounts mid-flight still gets a snapshot.
-      listener(value)
-      return () => {
-        listeners.delete(listener)
-      }
-    },
-    set(next) {
-      if (Object.is(next, value)) return
-      value = next
-      for (const listener of listeners) listener(value)
-    },
-  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -141,19 +118,6 @@ function createInitialPayload(seed: boolean, now: Date): PersistedPayload {
     habitLogs,
     profile: createMockProfile(todayKey),
   }
-}
-
-function createId(): string {
-  const source = globalThis.crypto
-  if (typeof source?.randomUUID === 'function') return source.randomUUID()
-
-  const bytes = new Uint8Array(16)
-  source.getRandomValues(bytes)
-  bytes[6] = (bytes[6] & 0x0f) | 0x40
-  bytes[8] = (bytes[8] & 0x3f) | 0x80
-
-  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
 
 function toStreakState(habit: Habit): StreakState {

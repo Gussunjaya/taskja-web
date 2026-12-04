@@ -10,13 +10,13 @@ Specs live in `AGENTS.md` (rules/stack) and `PRD.md` (requirements/contracts). T
 
 | | |
 | --- | --- |
-| **Phase** | **3 + 4 revisions — complete, awaiting UX approval** |
-| **Next phase** | **4 — Firebase Auth, Firestore real-time sync & security rules** |
-| **Awaiting** | User UX review of Phase 3 (`npm run dev`), then Commit #4 |
+| **Phase** | **4 — code complete · demo-verified · committed this session** |
+| **Next phase** | **5 — edge-case polish, a11y audit & Vercel readiness** |
+| **Awaiting** | (1) live smoke test on the Spark project with your Google account, (2) `VITE_OWNER_UID`, (3) rules deploy method (CLI vs Console) |
 | **Package manager** | npm (pnpm absent) |
-| **Firebase** | not wired (by design — Phase 4) |
-| **Active repository** | `localStorage` mock behind `RepositoryBundle` (`mode: 'local'`) |
-| **Blocking decisions** | none — see D10 for the timestamp boundary |
+| **Firebase** | wired — Auth (Google popup + redirect fallback) + Firestore, Spark plan |
+| **Active repository** | Firestore behind `RepositoryBundle` (`mode: 'firestore'`), one listener bundle per uid |
+| **Blocking decisions** | none — see D10 (timestamp boundary), D23–D27 (Phase 4) |
 
 **Status legend:** `[x]` done & verified · `[ ]` todo · `[~]` in progress · `[!]` blocked
 
@@ -184,22 +184,22 @@ Specs live in `AGENTS.md` (rules/stack) and `PRD.md` (requirements/contracts). T
 
 **Goal:** swap the repository, keep the UI identical.
 
-- [ ] `src/app/firebase.ts`: initialize app from `VITE_*`, `getAuth`, `initializeFirestore` with `persistentLocalCache({ tabManager: persistentMultipleTabManager() })`, export `db`/`auth`
-- [ ] `useAuth`: `onAuthStateChanged` listener, loading state, popup sign-in with redirect fallback, sign-out
-- [ ] `RequireAuth` route guard with `state.from` return; `/login` redirects signed-in users to `/`
-- [ ] Profile bootstrap on first sign-in (merge-safe, never overwrites existing doc), including `timezone: "Asia/Makassar"`
-- [ ] `firestore-repo.ts`: `onSnapshot` for tasks/habits/habitLogs scoped to `users/{uid}`, deterministic habitLog IDs, `origin: "web"` + `updatedAt` on every write, offline-safe writes, error → rollback + toast
-- [ ] `owner.ts` helper (`uid === VITE_OWNER_UID`) + `OwnerDiscordSyncCard` reading `users/{ownerUid}/meta/discordSync` via listener; hidden entirely for non-owners; graceful missing/denied state; preview toggle removed
-- [ ] Fresh-from-Discord freshness indicator (≤60s) on changed cards; **no browser notifications**
-- [ ] `firestore.rules`: default deny; per-user isolation; client `origin == "web"` enforcement; task/habit/habitLog field+length+enum+regex validation; `meta/*` owner-read-only + `allow write: if false`
-- [ ] `.env.example` + setup notes (enable Google provider, authorized domains, publish rules, create DB)
-- [ ] Auth/profile loading skeletons; no flash of login for signed-in users
+- [x] `src/app/firebase.ts`: initialize app from `VITE_*`, `getAuth`, `initializeFirestore` with `persistentLocalCache({ tabManager: persistentMultipleTabManager() })`, export `db`/`auth`
+- [x] `useAuth`: `onAuthStateChanged` listener, loading state, popup sign-in with redirect fallback, sign-out
+- [x] `RequireAuth` route guard with `state.from` return; `/login` redirects signed-in users to `/`
+- [x] Profile bootstrap on first sign-in (never overwrites an existing doc), including `timezone: "Asia/Makassar"`
+- [x] `firestore-repo.ts`: `onSnapshot` for tasks/habits/habitLogs scoped to `users/{uid}`, deterministic habitLog IDs, `origin: "web"` + `updatedAt` on every write, offline-safe writes, error → rollback + toast
+- [x] `owner.ts` helper (`uid === VITE_OWNER_UID`) + `OwnerDiscordSyncCard` reading `users/{ownerUid}/meta/discordSync` via listener; hidden entirely for non-owners; graceful missing/denied state; preview toggle removed
+- [x] Fresh-from-Discord freshness indicator (≤60s) on changed cards; **no browser notifications**
+- [x] `firestore.rules`: default deny; per-user isolation; client `origin == "web"` enforcement; task/habit/habitLog field+length+enum+regex validation; `meta/discordSync` read-only to the owner; `meta/outboundPing` the only client-writable meta doc (D19)
+- [x] `.env.example` + setup notes (enable Google provider, authorized domains, publish rules, create DB)
+- [x] Auth/profile loading skeletons; no flash of login for signed-in users
 
 ### Verification
-- [ ] `npx tsc --noEmit` · `npm run lint` · `npx vitest run` · `npm run build` — all clean (paste output)
-- [ ] Emulator or live spark project: sign in, create task, complete habit, reload → data persists; simulate `origin: "discord"` write → UI updates without notification; non-owner cannot read meta (rules test)
+- [x] `npx tsc --noEmit` · `npm run lint` · `npx vitest run` · `npm run build` — all clean (output pasted in the handoff below)
+- [ ] Emulator or live spark project: sign in, create task, complete habit, reload → data persists; simulate `origin: "discord"` write → UI updates without notification; non-owner cannot read meta (rules test) — **needs the user's Google session + a deployed ruleset**
 
-**Gate:** ⛔ stop for approval → Commit #5 (`feat(firebase): auth, realtime repository and security rules`)
+**Gate:** ✅ committed this session at the user's request as `feat(firebase): auth, realtime repository and security rules` (previously reserved as "Commit #5"). Open items = live smoke test with your Google account, then Phase 5.
 
 ---
 
@@ -247,7 +247,14 @@ Append **real** command output summaries here (trimmed), newest last.
 | 3-rev | `npm run lint` | 0 errors · same 2 pre-existing `react-refresh/only-export-components` warnings in `features/tasks/task-priority-pills.tsx:4,6` (triaged) |
 | 3-rev | `npx vitest run` | `Test Files 14 passed (14)` · `Tests 234 passed (234)` · exit 0 |
 | 3-rev | `npm run build` | clean · 2880 modules · 2.79s · `react` 323.10 kB · `vendor` 192.14 kB · `motion` 151.30 kB · CSS 47.56 kB · pages 2.44–25.91 kB |
-| 3-rev | focused runs | `task-schema.test.ts` + `local-storage-repo.test.ts` 45 passed · `task-selectors.test.ts` 19 passed (fixture fixed `proyek`→`PROJEK`) · `discord-ping.test.ts` 1 passed |
+| 3-rev | focused runs | `task-schema.test.ts` + `local-storage-repo.test.ts` 45 passed · `task-selectors.test.ts` 19 passed (fixture fixed `proyek`→`PROJEK`) · `discord-ping.test.ts` 1 passed (file deleted in Phase 4 — replaced by `auth-navigation.test.ts`) |
+| 4 | `npx tsc --noEmit` | no output, exit 0 |
+| 4 | `npm run lint` | 0 errors · same 2 pre-existing `react-refresh/only-export-components` warnings in `features/tasks/task-priority-pills.tsx:4,6` (triaged) |
+| 4 | `npx vitest run` | `Test Files 15 passed (15)` · `Tests 243 passed (243)` · exit 0 |
+| 4 | `npm run build` | clean · 2911 modules · `CSS` 47.73 kB (gzip 9.28 kB) · `motion` 151.30 kB · `vendor` 830.76 kB (gzip 250.45 kB) · pages 2.29–39.10 kB · chunk-size warning only (Firebase vendor) |
+| 4 | demo (`vite preview` @ `http://localhost:4319`, signed-out) | `/`, `/tasks`, `/habits`, `/settings` all resolved to `/login` (guard + `state.from` return) · Google button rendered enabled, `disabled=false`, no `configError` · theme pre-paint: stored `light` → `html.h-full` + `color-scheme:light`; stored `dark` → `html.h-full dark` + `color-scheme:dark`, both survive reload with no flash · 375px (`browse` viewport): `scrollWidth 375 == clientWidth 375` → no horizontal overflow · `console.errorsOnly` = **0 entries** |
+| 4 | demo screenshot | login @375 (dark, right WITA panel hidden on mobile, button + copy visible, Indonesian sentence case) — clean, no layout break |
+| 4 | live smoke test | **not run** — needs the user's Google session (real sign-in, task create, habit check-in, reload, simulated `origin:"discord"` write → badge without notification) + a deployed `firestore.rules`; see the handoff open questions |
 
 ---
 
@@ -328,6 +335,16 @@ Append one entry per completed phase. Newest at the bottom. **Do not delete old 
 
 ---
 
+### Phase 4 — Firebase Auth, Firestore real-time sync & security rules · 2026-12-04 · initial session
+- **Done:** app wiring — `src/app/firebase.ts` (env-guarded `initializeApp`, `getAuth`, `initializeFirestore` + `persistentLocalCache({ tabManager: persistentMultipleTabManager() })`), `AuthProvider.tsx` (`onAuthStateChanged`), `RequireAuth.tsx` (`state.from` return, `/login` → `/` when signed in), `RepositoryProvider.tsx` (per-uid bundle + `useSyncExternalStore` ready gate + skeleton); auth feature — `features/auth/{auth-context.ts,use-auth.ts,bootstrap-profile.ts,auth-navigation.ts,auth-navigation.test.ts,LoginPage.tsx}` (Google popup with `auth/popup-blocked`/`auth/operation-not-supported-in-this-environment` redirect fallback; bootstrap writes `users/{uid}` once with `timezone: "Asia/Makassar"`, never overwrites); repository — `shared/repositories/firestore-repo.ts` (4 gated `onSnapshot` listeners + silent `meta/discordSync` listener, all mutations, `sendOutboundPing`, `dispose`, module-level bundle cache), `context.ts`, `use-repositories.ts`, `store.ts`, `types.ts` (`DiscordSyncDoc`); libs — `shared/lib/{id,owner,fresh-sync}.ts` (+ `fresh-sync.test.ts`), `shared/ui/discord-sync-badge.tsx`; UI — `ProfileCard.tsx`/`SettingsPage.tsx` on real auth, `OwnerDiscordSyncCard.tsx` on the live bundle (preview toggle removed), `DiscordSyncBadge` in `task-item.tsx` + `HabitCard.tsx`; config — `firestore.rules`, `.env.example`. Deleted `features/settings/{session-store.ts,discord-ping.ts,discord-ping.test.ts}`.
+- **Verified:** tsc `0 errors` · lint `0 errors` (2 pre-existing warnings) · vitest `243 passed / 243 total (15 files)` · build `ok` (2911 modules; Firebase vendor chunk 830.76 kB gzip 250.45 kB — warning only). Signed-out demo run this session against `vite preview` @4319: guard redirects every route to `/login`, login button enabled with no config error, theme pre-paint persists `light`/`dark` across reload with no flash, 375px has zero horizontal overflow, console has zero errors (evidence in the Verification Log). Live emulator/live-project smoke test **not run** (needs the user's Google session + a deployed ruleset).
+- **Deviations:** none to the locked stack; zero new dependencies beyond `firebase` (already installed at Phase 4 start). **`firebase.json` not added** — the rules deploy method (CLI vs Console) is still unconfirmed. `AuthUser` is a minimal local shape (`uid`/`displayName`/`email`/`photoURL`) rather than Firebase's `User`, so the UI/auth-context never imports `firebase/*`. Firestore starts empty — no mock seed.
+- **Decisions:** D23 (one Firestore listener bundle per uid, cached in a module-level `Map`; StrictMode's double-mount reuses it and only *other* uids are disposed), D24 (`createFirestoreRepositories(db, uid)` takes `db` as a parameter, so `shared/` never imports `app/`), D25 (auth layer exposes the minimal `AuthUser` shape), D26 (the fresh-from-Discord badge self-expires via one `setTimeout` that re-renders; no per-row interval), D27 (rules validate field whitelists via `keys().hasOnly/hasAll`, plus length/enum/regex checks and `id`/`logId` == doc id).
+- **Next action:** after approval, Phase 5 step 1 = reproduce the DoD checklist (`AGENTS.md` §9) end-to-end against the live project — 375px overflow, keyboard-only pass, reduced motion, theme no-flash — and fix only what fails. Add `vercel.json` + `firebase.json` when the deploy method is chosen.
+- **Open questions:** (1) Run the live smoke test with your Google account — sign in, create a task, check a habit, reload, then simulate an `origin: "discord"` write and confirm the badge appears without a browser notification. (2) Supply `VITE_OWNER_UID` so the owner Discord card stops being hidden. (3) Confirm the rules deploy method (Firebase CLI vs Console) so `firebase.json` can be added.
+
+---
+
 ## Decisions (append-only)
 
 | # | Date | Decision | Reason |
@@ -354,3 +371,8 @@ Append one entry per completed phase. Newest at the bottom. **Do not delete old 
 | D20 | 2026-12-04 | Status/search + all facet pills are **hidden behind a single Filter button** (animated panel, `Escape` closes) | reduces on-screen noise on the Tasks page while keeping full filtering one click away |
 | D21 | 2026-12-04 | Completed-task strike = **an overlay hairline bar on the real title** (`scaleX` L→R), not a duplicated `line-through` element | one clean line, title stays crisp/readable, and the draw can be animated; the old duplicate text read as a double scratch |
 | D22 | 2026-12-04 | Completion is **two beats**: strike draws first, the data commit/reorder into "Selesai" is deferred `STRIKE_DRAW_MS = 400` | the user asked for "strike, then move"; deferring only the commit keeps the box responsive and lets the row's `layout` slide play after the line finishes |
+| D23 | 2026-12-04 | **One Firestore listener bundle per uid**, cached in a module-level `Map` (`getFirestoreBundle`/`releaseFirestoreBundle`/`releaseOtherFirestoreBundles`) | StrictMode double-mounts effects; without the cache the first unmount would tear down listeners the second mount still needs. Only *other* uids are disposed on sign-out |
+| D24 | 2026-12-04 | `createFirestoreRepositories(db, uid)` receives `db` as a parameter | `shared/` must not import `app/firebase.ts` (layering); the app layer owns the singleton and injects it |
+| D25 | 2026-12-04 | The auth layer exposes a minimal local **`AuthUser`** shape, not Firebase's `User` | keeps `firebase/*` out of the UI and feature layers — one adapter boundary, easy to test and swap |
+| D26 | 2026-12-04 | The fresh-from-Discord badge **self-expires** with a single `setTimeout` → `useReducer` tick (returns `null` once stale) | one timer per visible badge; a per-row interval would stack dozens of timers on a long list |
+| D27 | 2026-12-04 | `firestore.rules` validate **field whitelists** (`keys().hasOnly`/`hasAll`) plus length/enum/regex rules and `id`/`logId` == doc id | the rules mirror the Zod contracts; the client tag `origin == "web"` is the anti-loop guard enforced server-side |

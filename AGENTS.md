@@ -26,9 +26,9 @@
 
 1. **Docs before code.** `AGENTS.md` / `PRD.md` / `ROADMAP.md` are the source of truth. If a requirement changes, edit the doc in the same phase that changes the code — never let them drift.
 2. **One phase per turn.** Execute exactly one phase from `ROADMAP.md`, run the full verification suite, report **real terminal output**, update `ROADMAP.md` (checked items + handoff note), then **STOP and ask the user for approval** before the next phase. The user commits between phases.
-3. **UI-first, backend later.** Phases 1–3 build the complete interactive product against a `localStorage` repository with realistic mock data. Firebase is wired **only** in Phase 4, after explicit UX approval.
+3. **UI-first, backend later.** Phases 1–3 built the complete interactive product against a `localStorage` repository with realistic mock data; Firebase was wired in Phase 4, after explicit UX approval. Keep the rule: no backend behaviour leaks into a UI phase.
 4. **No unrequested tech swaps.** The stack in §3 is locked. Any substitution requires explicit user approval, recorded in `ROADMAP.md`.
-5. **Repository abstraction is law.** UI components never import `firebase/*` or `localStorage` directly. They consume hooks; hooks consume a repository interface. Phase 4 must be a swap, not a rewrite.
+5. **Repository abstraction is law.** UI components never import `firebase/*` or `localStorage` directly. They consume hooks; hooks consume a repository interface. The Phase 4 swap landed as a swap, not a rewrite — keep it that way.
 6. **Evidence over assertion.** Never claim "done", "passing", or "fixed" without pasting the command and its output (`tsc`, `lint`, `vitest`, `build`). See §9.
 7. **No leftovers.** No `TODO`, no placeholder pages, no `Lorem Ipsum`, no commented-out dead code, no `any`.
 
@@ -46,8 +46,8 @@
 | Motion | **Framer Motion** | Central presets in `src/shared/motion/presets.ts`; global `<MotionConfig reducedMotion="user">` |
 | UI state | **Zustand** | theme, sidebar collapsed, mobile drawer, active filters. Server data is **not** in Zustand. |
 | Forms/validation | **Zod** | Every form + every Firestore payload contract |
-| Server data | Firestore `onSnapshot` listeners (Phase 4) | No TanStack Query, no Redux |
-| Backend | Firebase Web SDK v10+ | Auth (Google) + Firestore with `persistentLocalCache` |
+| Server data | Firestore `onSnapshot` listeners | No TanStack Query, no Redux |
+| Backend | Firebase Web SDK **v13** (installed) | Auth (Google) + Firestore with `persistentLocalCache` |
 | Tests | **Vitest** | Pure-logic tests only: streak engine, WITA date keys, sync-origin guard, Zod schemas |
 | Package manager | **npm** (pnpm not installed on this machine) | Keep `package-lock.json` committed; do not mix managers |
 | Node | v24.x | Verified: node v24.14.0 / npm 11.9.0 |
@@ -72,9 +72,9 @@
 ```text
 taskja-web/
 ├── AGENTS.md  PRD.md  ROADMAP.md
-├── firestore.rules            # Phase 4
+├── firestore.rules            # Phase 4 (deploy method still open)
 ├── vercel.json                # Phase 5
-├── .env.example               # Phase 4
+├── .env.example               # Phase 4 (placeholders; real values in gitignored .env.local)
 ├── index.html                 # fonts: Plus Jakarta Sans + Inter
 ├── components.json            # shadcn config
 ├── tailwind.config.ts / vite.config.ts / tsconfig*.json
@@ -84,7 +84,7 @@ taskja-web/
     ├── app/
     │   ├── App.tsx            # Theme + MotionConfig + Router + Auth listener
     │   ├── router.tsx         # public: /login · protected: /, /tasks, /habits, /settings
-    │   └── firebase.ts        # Phase 4 only
+    │   └── firebase.ts        # env-guarded Firebase singletons (db, auth)
     ├── features/
     │   ├── auth/              # LoginPage, useAuth, RequireAuth, owner.ts
     │   ├── overview/          # TodayOverviewPage, BentoSummaryCards, TodayHabitStrip
@@ -100,7 +100,7 @@ taskja-web/
         ├── store/             # useUiStore.ts (persist: theme + sidebar only)
         ├── lib/               # wita-date.ts (+ .test.ts), utils.ts (cn), origin.ts
         ├── repositories/      # types.ts, mock-seed.ts, local-storage-repo.ts,
-        │                      # firestore-repo.ts (Phase 4), index.ts (active repo factory)
+        │                      # firestore-repo.ts (real-time), index.ts (active repo factory)
         └── hooks/             # useReducedMotion helpers, useToast bridge if needed
 ```
 

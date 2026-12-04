@@ -1,13 +1,42 @@
 import { LogIn } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useState } from 'react'
+import { Navigate, useLocation } from 'react-router-dom'
+import { useAuth } from '@/features/auth/use-auth'
+import { readReturnPath } from '@/features/auth/auth-navigation'
 import { Brand } from '@/shared/layout/Brand'
 import { useNow } from '@/shared/hooks/use-now'
 import { formatWitaLongDate, formatWitaTime, getWitaGreeting } from '@/shared/lib/wita-date'
+import { useToast } from '@/shared/store/use-toast-store'
 import { Button } from '@/shared/ui/button'
 
 export function LoginPage() {
-  const navigate = useNavigate()
+  const { status, user, configError, signIn } = useAuth()
+  const location = useLocation()
   const now = useNow(30_000)
+  const { notify } = useToast()
+  const [pending, setPending] = useState(false)
+
+  // Already signed in (or returning from the Google redirect): go straight in.
+  if (status === 'signed-in' && user !== null) {
+    return <Navigate to={readReturnPath(location.state)} replace />
+  }
+
+  const handleSignIn = async (): Promise<void> => {
+    setPending(true)
+    try {
+      await signIn()
+    } catch (error) {
+      notify({
+        title: 'Masuk dengan Google gagal',
+        description: error instanceof Error ? error.message : 'Coba lagi sebentar lagi.',
+        tone: 'danger',
+      })
+    } finally {
+      setPending(false)
+    }
+  }
+
+  const blocked = configError !== null
 
   return (
     <main className="grid min-h-dvh grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.92fr)]">
@@ -28,16 +57,28 @@ export function LoginPage() {
               type="button"
               size="lg"
               className="mt-7 w-full sm:w-auto"
-              onClick={() => navigate('/', { replace: true })}
+              disabled={blocked || pending || status === 'loading'}
+              onClick={() => {
+                void handleSignIn()
+              }}
             >
               <LogIn aria-hidden="true" className="size-4" />
-              Masuk dengan Google
+              {pending ? 'Menghubungkan…' : 'Masuk dengan Google'}
             </Button>
 
-            <p className="mt-3 max-w-sm text-[0.75rem] leading-relaxed text-muted-foreground">
-              Autentikasi Google aktif pada tahap Firebase. Untuk sekarang tombol ini membuka
-              pratinjau workspace dengan tema yang sama.
-            </p>
+            {configError ? (
+              <p
+                role="alert"
+                className="mt-3 max-w-sm rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-[0.75rem] leading-relaxed text-destructive"
+              >
+                {configError}
+              </p>
+            ) : (
+              <p className="mt-3 max-w-sm text-[0.75rem] leading-relaxed text-muted-foreground">
+                Masuk dengan akun Google milikmu. Data task dan habit tersimpan di Firestore dan
+                hanya bisa dibaca oleh akunmu.
+              </p>
+            )}
           </div>
         </div>
 

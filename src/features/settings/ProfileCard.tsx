@@ -1,13 +1,12 @@
 import { LogOut, User } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '@/features/auth/use-auth'
 import { profileSchema } from '@/shared/repositories/profile-schema'
 import { useToast } from '@/shared/store/use-toast-store'
 import { Button } from '@/shared/ui/button'
 import { EmptyState } from '@/shared/ui/empty-state'
 import { useProfile } from './use-profile'
-import { useSessionStore } from './session-store'
 
 const displayNameSchema = profileSchema.shape.displayName
 
@@ -40,16 +39,13 @@ function Avatar({ name, photoURL }: { name: string; photoURL: string | null }) {
  * locked WITA timezone (read-only), plus sign out.
  *
  * Email and timezone are echoed from the profile, never typed — the account owns
- * them. Sign out is a Phase 3 mock: it flips the session store and returns to
- * `/login`, since Firebase Auth arrives in Phase 4.
+ * them. Sign out ends the Firebase session; `RequireAuth` then redirects to
+ * `/login`.
  */
 export function ProfileCard() {
   const { profile, saveProfile } = useProfile()
+  const { signOut } = useAuth()
   const { notify } = useToast()
-  const navigate = useNavigate()
-  const signedIn = useSessionStore((state) => state.signedIn)
-  const signIn = useSessionStore((state) => state.signIn)
-  const signOut = useSessionStore((state) => state.signOut)
 
   const [name, setName] = useState(profile?.displayName ?? '')
   const [error, setError] = useState<string | null>(null)
@@ -88,53 +84,13 @@ export function ProfileCard() {
   }
 
   const handleSignOut = (): void => {
-    signOut()
-    notify({
-      title: 'Kamu keluar',
-      description: 'Masuk lagi dengan Google untuk menyambungkan data.',
-      tone: 'neutral',
+    void signOut().catch((error: unknown) => {
+      notify({
+        title: 'Gagal keluar',
+        description: error instanceof Error ? error.message : 'Coba lagi sebentar lagi.',
+        tone: 'danger',
+      })
     })
-    navigate('/login')
-  }
-
-  const handleSignIn = (): void => {
-    signIn()
-    notify({ title: 'Masuk lagi', description: 'Pratinjau akun dipulihkan.', tone: 'success' })
-  }
-
-  if (!signedIn) {
-    return (
-      <div className="mt-4 space-y-4">
-        <div className="flex items-center gap-3">
-          <span
-            aria-hidden="true"
-            className="grid size-11 shrink-0 place-items-center rounded-2xl border border-border bg-muted/50 text-muted-foreground"
-          >
-            <User className="size-5" strokeWidth={1.75} />
-          </span>
-          <div className="min-w-0">
-            <p className="truncate font-display text-sm font-semibold">Belum masuk</p>
-            <p className="truncate text-[0.75rem] text-muted-foreground">
-              Tidak ada akun yang terhubung
-            </p>
-          </div>
-        </div>
-
-        <p className="text-[0.8125rem] leading-relaxed text-muted-foreground">
-          Masuk dengan Google menghubungkan task dan habit ke akunmu. Pilihan tema tetap tersimpan
-          di perangkat ini.
-        </p>
-
-        <div className="flex flex-wrap gap-2">
-          <Button asChild size="sm">
-            <Link to="/login">Buka halaman masuk</Link>
-          </Button>
-          <Button type="button" variant="outline" size="sm" onClick={handleSignIn}>
-            Masuk lagi (pratinjau)
-          </Button>
-        </div>
-      </div>
-    )
   }
 
   if (!profile) {

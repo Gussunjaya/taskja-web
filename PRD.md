@@ -87,10 +87,10 @@ Role isolation is a **hard security requirement**, not a UI preference: a non-ow
 ### FR-4 · 2-Way Sync Readiness
 - All task/habit/habitLog writes from the web tag `origin: "web"` and set `updatedAt` (and `checkedInAt` for logs).
 - Sync-origin helper (unit-tested) decides "should the bot act on this write?" `=== "web"`. Web never performs notification work itself.
-- Discord-originated writes arrive via `onSnapshot` and render live, with a subtle, non-blocking indicator (e.g. "updated from Discord · just now") for the affected card **only while the change is fresh** (≤ 60s). No browser notification, no sound, no toast storm.
+- Discord-originated writes arrive via `onSnapshot` and render live, with a subtle, non-blocking indicator (`DiscordSyncBadge`: "Baru dari Discord") on the affected card **only while the change is fresh** (≤ 60s, `FRESH_SYNC_WINDOW_MS`). No browser notification, no sound, no toast storm.
 - Conflict posture: last-write-wins on the document. `habitLogs` avoids conflicts structurally via deterministic IDs. Deletes from Discord remove the row from the UI without a toast about deletes the user didn't perform (only freshness indicator).
 - Owner-only card (`OwnerDiscordSyncCard`) reads `users/{ownerUid}/meta/discordSync` and shows: bot online dot, `lastHeartbeat` relative time, `activeEmbedMessageId` (truncated, copyable), `lastSyncedAt`. Read-only, with an explicit "Managed by taskja-bot" note. Renders a neutral `unavailable` state if the doc is missing or permission-denied — never an error screen.
-- **Owner-only test notification:** a "Kirim notifikasi tes" button on the card. It writes `users/{ownerUid}/meta/outboundPing` = `{ requestId, requestedAt, origin: "web" }`; `taskja-bot` watches that doc and posts a test message to the channel, then writes `ackedAt`. The client holds **no** Discord token and does not call Discord directly. In Phase 3 the button is an honest **preview** (labeled "Pratinjau"): it simulates the round-trip and shows a neutral toast stating the real send activates once taskja-bot is connected (Phase 4) — never a false success.
+- **Owner-only test notification:** a "Kirim notifikasi tes" button on the card. It writes `users/{ownerUid}/meta/outboundPing` = `{ requestId, requestedAt, origin: "web" }`; `taskja-bot` watches that doc and posts a test message to the channel, then writes `ackedAt`. The client holds **no** Discord token and does not call Discord directly. Phase 3 shipped an honest preview; **Phase 4 ships the real write** — the toast confirms the request was written ("taskja-bot akan menyalurkannya ke channel saat bot online") and never claims the message reached Discord. A failed write surfaces a `danger` toast.
 
 ### FR-5 · Navigation, Theme & Responsiveness
 - Routes: `/login` (public) · `/` Overview · `/tasks` · `/habits` · `/settings` (protected).
@@ -102,7 +102,7 @@ Role isolation is a **hard security requirement**, not a UI preference: a non-ow
 
 ### FR-6 · Optimistic UI & Offline Persistence
 - Mutations apply to the local store immediately, then persist; failures roll back the specific change and show a retry toast.
-- Phase 4 enables Firestore `persistentLocalCache` (+ multi-tab manager) so a flaky mobile connection still shows data and queues writes.
+- Phase 4 enabled Firestore `persistentLocalCache` (+ multi-tab manager) so a flaky mobile connection still shows data and queues writes.
 - Offline state is communicated: a slim indicator when `!isOnline` or when Firestore reports pending writes — no blocking modal.
 
 ### FR-7 · Overview (Today)
@@ -119,7 +119,7 @@ A Bento grid answering "how is today going?" in one glance:
 - Appearance: theme selector (light / dark / system) with live preview.
 - **Owner-only:** `OwnerDiscordSyncCard` (FR-4). Non-owners never see a disabled ghost of it — it is absent, not grayed out.
 - Sign out.
-- Phase 3 ships a mock-data preview toggle for the Discord card so it can be designed before Firebase exists; that toggle is dev-only and removed/hidden in Phase 4.
+- Phase 3 shipped a mock-data preview toggle for the Discord card so it could be designed before Firebase existed; the toggle was **removed** in Phase 4 when the card moved to the live `meta/discordSync` listener.
 
 ---
 
@@ -200,10 +200,10 @@ All user data under `users/{uid}`. No top-level collections other than `users`. 
 1. Default deny.
 2. `users/{uid}` and every subcollection: `request.auth != null && request.auth.uid == uid`.
 3. `allow write` requires `origin == "web"` on tasks/habits/habitLogs — the bot (Admin SDK) bypasses rules, so this never blocks it.
-4. Task create/update validation: `title` string 1–160, `priority` in enum, `dueDate` null or `^\d{4}-\d{2}-\d{2}$`, `completed` bool, `order` number, `origin == "web"`, `updatedAt` present.
-5. Habit validation: `name` 1–80, `currentStreak`/`longestStreak` non-negative ints, `longestStreak >= currentStreak`, `origin == "web"`.
-6. `habitLogs` validation: `habitId`/`dateKey` match the document ID, `completed == true`, `origin == "web"`.
-7. `users/{uid}/meta/{doc}`: read only when `uid == ownerUid`; `allow write: if false` for every client **except `meta/outboundPing`**, where the owner may create/update with `origin == "web"`. Every other bot-owned meta doc stays locked.
+4. Task create/update validation: full field whitelist (`keys().hasOnly`/`hasAll`), `id == taskId`, `title` string 1–160, `notes` optional string ≤ 1000, `priority` in enum, `dueDate` null or `^\d{4}-\d{2}-\d{2}$`, `category` null or string ≤ 40, `completed` bool, `completedAt` null or ISO ms, `order` number, `origin == "web"`, `createdAt`/`updatedAt` ISO ms.
+5. Habit validation: field whitelist, `id == habitId`, `name` 1–80, `icon`/`color` in enum, `archived` bool, `currentStreak`/`longestStreak` non-negative ints, `longestStreak >= currentStreak`, `lastCompletedDate` null or date key, `origin == "web"`.
+6. `habitLogs` validation: field whitelist, `id == habitId + '_' + dateKey` (so the document ID must equal it), real date key, `completed == true`, `origin == "web"`, `checkedInAt` ISO ms.
+7. `users/{uid}/meta/{doc}`: `discordSync` is readable only by that user and never client-writable; `outboundPing` is the one client-writable meta doc, per-user (rules cannot see `VITE_OWNER_UID` — the bot only watches the owner's path, so a ping under any other uid is inert). Every other bot-owned meta doc stays locked.
 
 ---
 

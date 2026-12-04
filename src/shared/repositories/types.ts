@@ -62,3 +62,11 @@ export type RepositoryBundle = {
   habitLogs: HabitLogRepository
   profile: ProfileRepository
 }
+
+/** `users/{ownerUid}/meta/discordSync` — written by the Admin SDK only. */
+export type DiscordSyncDoc = {
+  botOnline: boolean
+  lastHeartbeat: string
+  activeEmbedMessageId: string | null
+  lastSyncedAt: string
+}

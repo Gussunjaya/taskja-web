@@ -1,6 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import { getRepositories } from '@/shared/repositories'
 import type { HabitLogRepository, HabitRepository, RepositoryBundle } from '@/shared/repositories/types'
+import { useRepositoryBundle } from '@/shared/repositories/use-repositories'
 import type { Habit } from './habit-schema'
 import type { HabitLog } from './habit-log-schema'
 
@@ -20,8 +21,9 @@ export type HabitsController = {
  * because one tap has to update the habit streak and its deterministic log row
  * as a single atomic write.
  */
-export function useHabits(bundle: HabitRepositories = getRepositories()): HabitsController {
-  const { habits, habitLogs } = bundle
+export function useHabits(override?: HabitRepositories): HabitsController {
+  const context = useRepositoryBundle()
+  const { habits, habitLogs } = override ?? context ?? getRepositories()
   const list = useSyncExternalStore(habits.subscribe, habits.getSnapshot, habits.getSnapshot)
 
   return useMemo(
@@ -37,10 +39,9 @@ export function useHabits(bundle: HabitRepositories = getRepositories()): Habits
 }
 
 /** Raw log rows — used by the streak grid and by future analytics. */
-export function useHabitLogs(bundle: HabitRepositories = getRepositories()): HabitLog[] {
-  return useSyncExternalStore(
-    bundle.habitLogs.subscribe,
-    bundle.habitLogs.getSnapshot,
-    bundle.habitLogs.getSnapshot,
-  )
+export function useHabitLogs(override?: HabitRepositories): HabitLog[] {
+  const context = useRepositoryBundle()
+  const { habitLogs } = override ?? context ?? getRepositories()
+
+  return useSyncExternalStore(habitLogs.subscribe, habitLogs.getSnapshot, habitLogs.getSnapshot)
 }

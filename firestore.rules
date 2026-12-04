@@ -1,0 +1,173 @@
+rules_version = '2';
+
+// Taskja: one private workspace per Google account.
+//
+// The web client may only write rows carrying `origin: "web"` and a fresh
+// `updatedAt`; taskja-bot writes through the Admin SDK, which bypasses these
+// rules and stamps `origin: "discord"`.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function isIso(value) {
+      return value is string
+        && value.matches('^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$');
+    }
+
+    function isNullableIso(value) {
+      return value == null || isIso(value);
+    }
+
+    function isDateKey(value) {
+      return value is string && value.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isNullableDateKey(value) {
+      return value == null || isDateKey(value);
+    }
+
+    function isWebWrite() {
+      return request.resource.data.origin == 'web'
+        && isIso(request.resource.data.updatedAt);
+    }
+
+    // Profile document: written once on first sign-in, then edited in Settings.
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly([
+          'displayName', 'email', 'photoURL', 'theme', 'timezone', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'displayName', 'email', 'theme', 'timezone', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() > 0
+        && request.resource.data.displayName.size() <= 80
+        && request.resource.data.email is string
+        && request.resource.data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && (request.resource.data.photoURL == null
+          || (request.resource.data.photoURL is string
+            && request.resource.data.photoURL.matches('^https://')))
+        && request.resource.data.theme in ['light', 'dark', 'system']
+        && request.resource.data.timezone == 'Asia/Makassar'
+        && isIso(request.resource.data.createdAt)
+        && isIso(request.resource.data.updatedAt);
+
+      allow delete: if false;
+
+      match /tasks/{taskId} {
+        allow read: if isOwner(uid);
+        allow delete: if isOwner(uid);
+
+        allow create, update: if isOwner(uid)
+          && isWebWrite()
+          && request.resource.data.keys().hasOnly([
+            'id', 'title', 'notes', 'priority', 'dueDate', 'category',
+            'order', 'completed', 'completedAt', 'origin', 'createdAt', 'updatedAt'
+          ])
+          && request.resource.data.keys().hasAll([
+            'id', 'title', 'priority', 'dueDate', 'category',
+            'order', 'completed', 'completedAt', 'origin', 'createdAt', 'updatedAt'
+          ])
+          && request.resource.data.id == taskId
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 160
+          && (!('notes' in request.resource.data)
+            || (request.resource.data.notes is string
+              && request.resource.data.notes.size() <= 1000))
+          && request.resource.data.priority in ['low', 'medium', 'high']
+          && isNullableDateKey(request.resource.data.dueDate)
+          && (request.resource.data.category == null
+            || (request.resource.data.category is string
+              && request.resource.data.category.size() <= 40))
+          && request.resource.data.order is number
+          && request.resource.data.completed is bool
+          && isNullableIso(request.resource.data.completedAt)
+          && isIso(request.resource.data.createdAt);
+      }
+
+      match /habits/{habitId} {
+        allow read: if isOwner(uid);
+        allow delete: if isOwner(uid);
+
+        allow create, update: if isOwner(uid)
+          && isWebWrite()
+          && request.resource.data.keys().hasOnly([
+            'id', 'name', 'icon', 'color', 'archived', 'currentStreak',
+            'longestStreak', 'lastCompletedDate', 'origin', 'createdAt', 'updatedAt'
+          ])
+          && request.resource.data.keys().hasAll([
+            'id', 'name', 'icon', 'color', 'archived', 'currentStreak',
+            'longestStreak', 'lastCompletedDate', 'origin', 'createdAt', 'updatedAt'
+          ])
+          && request.resource.data.id == habitId
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 80
+          && request.resource.data.icon in [
+            'droplet', 'book-open', 'footprints', 'moon',
+            'dumbbell', 'leaf', 'sun', 'coffee'
+          ]
+          && request.resource.data.color in [
+            'indigo', 'emerald', 'amber', 'rose', 'sky', 'violet'
+          ]
+          && request.resource.data.archived is bool
+          && request.resource.data.currentStreak is int
+          && request.resource.data.currentStreak >= 0
+          && request.resource.data.longestStreak is int
+          && request.resource.data.longestStreak >= request.resource.data.currentStreak
+          && isNullableDateKey(request.resource.data.lastCompletedDate)
+          && isIso(request.resource.data.createdAt);
+      }
+
+      // Deterministic id: `${habitId}_${dateKey}` — a web + Discord check-in
+      // for the same day collides instead of duplicating.
+      match /habitLogs/{logId} {
+        allow read: if isOwner(uid);
+        allow delete: if isOwner(uid);
+
+        allow create, update: if isOwner(uid)
+          && request.resource.data.keys().hasOnly([
+            'id', 'habitId', 'dateKey', 'completed', 'origin', 'checkedInAt'
+          ])
+          && request.resource.data.keys().hasAll([
+            'id', 'habitId', 'dateKey', 'completed', 'origin', 'checkedInAt'
+          ])
+          && request.resource.data.id == logId
+          && request.resource.data.habitId is string
+          && request.resource.data.habitId.size() > 0
+          && isDateKey(request.resource.data.dateKey)
+          && logId == request.resource.data.habitId + '_' + request.resource.data.dateKey
+          && request.resource.data.completed == true
+          && request.resource.data.origin == 'web'
+          && isIso(request.resource.data.checkedInAt);
+      }
+
+      // Everything else under the user tree is denied by default.
+      match /meta/{docId} {
+        // Bot heartbeat / embed pointer: Admin SDK writes it, the owner only reads.
+        allow read: if isOwner(uid) && docId == 'discordSync';
+
+        // Test-notification channel: the client asks, the bot acks.
+        allow create, update: if isOwner(uid)
+          && docId == 'outboundPing'
+          && request.resource.data.keys().hasOnly(['requestId', 'requestedAt', 'origin'])
+          && request.resource.data.keys().hasAll(['requestId', 'requestedAt', 'origin'])
+          && request.resource.data.requestId is string
+          && request.resource.data.requestId.size() > 0
+          && isIso(request.resource.data.requestedAt)
+          && request.resource.data.origin == 'web';
+      }
+    }
+  }
+}

@@ -1,35 +1,16 @@
 import { Copy, Send, WifiOff } from 'lucide-react'
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { cn } from '@/shared/lib/utils'
 import { useNow } from '@/shared/hooks/use-now'
+import { useRepositoryBundle } from '@/shared/repositories/use-repositories'
+import type { DiscordSyncDoc } from '@/shared/repositories/types'
 import { useToast } from '@/shared/store/use-toast-store'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { EmptyState } from '@/shared/ui/empty-state'
-import { sendDiscordTestPing } from './discord-ping'
 
-type DiscordSyncDoc = {
-  botOnline: boolean
-  lastHeartbeat: string
-  activeEmbedMessageId: string | null
-  lastSyncedAt: string
-}
-
-type OwnerDiscordSyncCardProps = {
-  /**
-   * `users/{ownerUid}/meta/discordSync`. Omitted → sample data (dev preview);
-   * explicit `null` → the neutral "not available yet" state.
-   */
-  doc?: DiscordSyncDoc | null
-}
-
-/** Sample document so the card is reviewable before Firestore exists (Phase 4). */
-const MOCK_DISCORD_SYNC: DiscordSyncDoc = {
-  botOnline: true,
-  lastHeartbeat: new Date(Date.now() - 42_000).toISOString(),
-  activeEmbedMessageId: '1184482910573927424',
-  lastSyncedAt: new Date(Date.now() - 3 * 60_000).toISOString(),
-}
+const NOOP_SUBSCRIBE = (): (() => void) => () => undefined
+const NO_DOC = (): DiscordSyncDoc | null => null
 
 function formatRelative(iso: string, now: Date): string {
   const diffMs = now.getTime() - new Date(iso).getTime()
@@ -51,10 +32,18 @@ function formatRelative(iso: string, now: Date): string {
  * Owner-only, read-only status of `taskja-bot`.
  *
  * The client can never write `meta/discordSync` (Firestore rules deny it), so
- * this card renders and copies only. Phase 4 swaps the mock for an `onSnapshot`
- * listener and passes the live doc in; the props here stay the same.
+ * this card renders and copies the live document. The test button writes
+ * `meta/outboundPing`, which taskja-bot watches and echoes to the Discord channel.
  */
-export function OwnerDiscordSyncCard({ doc = MOCK_DISCORD_SYNC }: OwnerDiscordSyncCardProps) {
+export function OwnerDiscordSyncCard() {
+  const bundle = useRepositoryBundle()
+  const syncStore = bundle?.discordSync
+  const doc = useSyncExternalStore(
+    syncStore?.subscribe ?? NOOP_SUBSCRIBE,
+    syncStore?.getSnapshot ?? NO_DOC,
+    NO_DOC,
+  )
+
   const now = useNow(15_000)
   const { notify } = useToast()
   const [pending, setPending] = useState(false)
@@ -84,14 +73,21 @@ export function OwnerDiscordSyncCard({ doc = MOCK_DISCORD_SYNC }: OwnerDiscordSy
   }
 
   const handleTestNotification = async (): Promise<void> => {
+    if (!bundle) return
+
     setPending(true)
     try {
-      await sendDiscordTestPing()
+      await bundle.sendOutboundPing()
       notify({
-        title: 'Pratinjau notifikasi',
-        description:
-          'Pengiriman asli ke channel Discord aktif setelah taskja-bot tersambung (Phase 4).',
-        tone: 'neutral',
+        title: 'Notifikasi tes terkirim',
+        description: 'taskja-bot akan menyalurkannya ke channel saat bot online.',
+        tone: 'success',
+      })
+    } catch (error) {
+      notify({
+        title: 'Gagal mengirim notifikasi',
+        description: error instanceof Error ? error.message : 'Coba lagi sebentar lagi.',
+        tone: 'danger',
       })
     } finally {
       setPending(false)
@@ -158,12 +154,11 @@ export function OwnerDiscordSyncCard({ doc = MOCK_DISCORD_SYNC }: OwnerDiscordSy
       </dl>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <Badge variant="outline">Pratinjau</Badge>
         <Button
           type="button"
           variant="outline"
           size="sm"
-          disabled={pending}
+          disabled={pending || !bundle}
           onClick={() => {
             void handleTestNotification()
           }}
@@ -174,8 +169,8 @@ export function OwnerDiscordSyncCard({ doc = MOCK_DISCORD_SYNC }: OwnerDiscordSy
       </div>
 
       <p className="mt-4 text-[0.6875rem] leading-relaxed text-muted-foreground">
-        Dikelola oleh taskja-bot. Kartu ini hanya bisa dibaca. Tombol tes masih pratinjau sampai
-        taskja-bot tersambung di Phase 4.
+        Dikelola oleh taskja-bot. Kartu ini hanya bisa dibaca; tombol tes menulis permintaan
+        ping yang diproses bot.
       </p>
     </div>
   )

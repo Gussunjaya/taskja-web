@@ -1,64 +1,22 @@
 import { Bot } from 'lucide-react'
-import { useState } from 'react'
+import { useAuth } from '@/features/auth/use-auth'
 import { useNow } from '@/shared/hooks/use-now'
+import { isOwner } from '@/shared/lib/owner'
 import { formatWitaLongDate } from '@/shared/lib/wita-date'
-import { cn } from '@/shared/lib/utils'
+import { useRepositoryBundle } from '@/shared/repositories/use-repositories'
 import { PageHeader } from '@/shared/ui/page-header'
 import { OwnerDiscordSyncCard } from './OwnerDiscordSyncCard'
 import { ProfileCard } from './ProfileCard'
 import { ThemeSelector } from './ThemeSelector'
 
-const IS_DEV = import.meta.env.DEV
-const HAS_OWNER_UID = Boolean(import.meta.env.VITE_OWNER_UID)
-
-type DevPreviewSwitchProps = {
-  checked: boolean
-  onCheckedChange: (checked: boolean) => void
-}
-
-/** Dev-only control: hide the Discord card while `VITE_OWNER_UID` is unset. */
-function DevPreviewSwitch({ checked, onCheckedChange }: DevPreviewSwitchProps) {
-  return (
-    <div className="mt-4 flex items-start justify-between gap-4">
-      <div className="min-w-0">
-        <p className="text-[0.8125rem] font-medium text-foreground">
-          Pratinjau kartu Discord (dev)
-        </p>
-        <p className="mt-0.5 text-[0.75rem] leading-relaxed text-muted-foreground">
-          Menampilkan kartu status bot dengan data contoh. Hilang sendiri saat VITE_OWNER_UID diisi.
-        </p>
-      </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-label="Pratinjau kartu Discord"
-        onClick={() => onCheckedChange(!checked)}
-        className={cn(
-          'relative inline-flex h-11 w-14 shrink-0 items-center rounded-full border p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
-          checked ? 'border-primary/40 bg-primary-soft' : 'border-border bg-muted',
-        )}
-      >
-        <span
-          aria-hidden="true"
-          className={cn(
-            'size-7 rounded-full shadow-sm transition-transform duration-200',
-            checked ? 'translate-x-5 bg-primary' : 'translate-x-0 bg-card',
-          )}
-        />
-      </button>
-    </div>
-  )
-}
-
 export function SettingsPage() {
   const now = useNow(60_000)
-  const [previewDiscord, setPreviewDiscord] = useState(true)
+  const { user } = useAuth()
+  const bundle = useRepositoryBundle()
 
-  // Owner gating: real owner (VITE_OWNER_UID set) always sees the card; in dev
-  // the card is a toggleable preview so it can be reviewed before Phase 4.
-  const showDiscordCard = HAS_OWNER_UID || (IS_DEV && previewDiscord)
-  const showDevSwitch = IS_DEV && !HAS_OWNER_UID
+  // The Discord card is gated on the real owner UID *and* a live Firestore
+  // bundle; without either, there is nothing real to show.
+  const showDiscordCard = isOwner(user?.uid) && bundle !== null
 
   return (
     <div className="space-y-5">
@@ -130,18 +88,6 @@ export function SettingsPage() {
               Status taskja-bot untuk akun pemilik. Hanya bisa dibaca — datanya ditulis oleh bot.
             </p>
             <OwnerDiscordSyncCard />
-          </section>
-        ) : null}
-
-        {showDevSwitch ? (
-          <section aria-labelledby="settings-dev" className="bento-soft lg:col-span-12">
-            <h2
-              id="settings-dev"
-              className="font-display text-[0.8125rem] font-semibold text-muted-foreground"
-            >
-              Alat pengembangan
-            </h2>
-            <DevPreviewSwitch checked={previewDiscord} onCheckedChange={setPreviewDiscord} />
           </section>
         ) : null}
       </div>

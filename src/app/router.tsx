@@ -10,24 +10,31 @@ import {
   TodayOverviewPage,
 } from './lazy-pages'
 import { NotFoundPage } from './NotFoundPage'
+import { RequireAuth } from './RequireAuth'
 
 /**
- * Phase 1 route map. Auth guarding arrives with Firebase in Phase 4 — adding a
- * guard now would redirect every route to /login with no auth provider behind it.
+ * Route map. Production routes sit behind `RequireAuth`, which resolves the
+ * Firebase session and mounts the Firestore repository bundle; `/login` is the
+ * only public route.
  *
  * Page chunks resolve inside the layout's Suspense boundary, so navigation shows
  * a skeleton in the page area while the shell stays mounted.
  */
 export const router = createBrowserRouter([
   {
-    path: '/',
-    element: <AppShell />,
+    element: <RequireAuth />,
     children: [
-      { index: true, element: <TodayOverviewPage /> },
-      { path: 'tasks', element: <TasksPage /> },
-      { path: 'habits', element: <HabitsPage /> },
-      { path: 'settings', element: <SettingsPage /> },
-      { path: '*', element: <NotFoundPage /> },
+      {
+        path: '/',
+        element: <AppShell />,
+        children: [
+          { index: true, element: <TodayOverviewPage /> },
+          { path: 'tasks', element: <TasksPage /> },
+          { path: 'habits', element: <HabitsPage /> },
+          { path: 'settings', element: <SettingsPage /> },
+          { path: '*', element: <NotFoundPage /> },
+        ],
+      },
     ],
   },
   {
