@@ -1,0 +1,16 @@
+# Normalize to LF in the repository so Windows and Linux checkouts agree.
+* text=auto eol=lf
+
+# Binary assets must never be line-ending converted.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+
+# Batch/PowerShell scripts keep CRLF so Windows tooling does not choke.
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
