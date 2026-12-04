@@ -1,30 +1,170 @@
-import { ListChecks } from 'lucide-react'
+import { ListChecks, SearchX } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { useNow } from '@/shared/hooks/use-now'
+import { getWitaDateKey } from '@/shared/lib/wita-date'
+import { useToast } from '@/shared/store/use-toast-store'
+import { Button } from '@/shared/ui/button'
+import {
+  Dialog,
+  DialogBody,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/shared/ui/dialog'
 import { EmptyState } from '@/shared/ui/empty-state'
 import { PageHeader } from '@/shared/ui/page-header'
+import { QuickAddTask } from './quick-add-task'
+import { TaskFilters } from './task-filters'
+import { useTaskFilterStore, useTaskFilters } from './task-filter-store'
+import { TaskList } from './task-list'
+import { countTaskFacets, selectVisibleTasks } from './task-selectors'
+import { useTasks } from './use-tasks'
+import type { Task, TaskPatch } from './task-schema'
 
 export function TasksPage() {
+  const now = useNow(60_000)
+  const todayKey = getWitaDateKey(now)
+  const { tasks, createTask, updateTask, deleteTask, restoreTask } = useTasks()
+  const filters = useTaskFilters()
+  const resetFilters = useTaskFilterStore((state) => state.reset)
+  const { notify } = useToast()
+  const [pendingDelete, setPendingDelete] = useState<Task | null>(null)
+
+  const visible = useMemo(
+    () => selectVisibleTasks(tasks, filters, todayKey),
+    [tasks, filters, todayKey],
+  )
+  const counts = useMemo(() => countTaskFacets(tasks, filters, todayKey), [tasks, filters, todayKey])
+
+  const activeCount = tasks.filter((task) => !task.completed).length
+  const completedCount = tasks.length - activeCount
+  const nextOrder = tasks.reduce((highest, task) => Math.max(highest, task.order), -1) + 1
+
+  const reportFailure = (title: string): void => {
+    notify({
+      title,
+      description: 'Perubahan dibatalkan dan daftar kembali seperti semula. Coba lagi.',
+      tone: 'danger',
+    })
+  }
+
+  const handleToggle = (task: Task): void => {
+    void updateTask(task.id, { completed: !task.completed }).catch(() => {
+      reportFailure(task.completed ? 'Gagal membuka task' : 'Gagal menyelesaikan task')
+    })
+  }
+
+  const handleUpdate = (task: Task, patch: TaskPatch): void => {
+    void updateTask(task.id, patch).catch(() => reportFailure('Gagal menyimpan perubahan task'))
+  }
+
+  const handleConfirmDelete = async (): Promise<void> => {
+    const task = pendingDelete
+    if (!task) return
+
+    setPendingDelete(null)
+
+    try {
+      await deleteTask(task.id)
+      notify({
+        title: 'Task dihapus',
+        description: task.title,
+        action: {
+          label: 'Urungkan',
+          onSelect: () => {
+            void restoreTask(task).catch(() => reportFailure('Gagal mengembalikan task'))
+          },
+        },
+      })
+    } catch {
+      reportFailure('Gagal menghapus task')
+    }
+  }
+
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Tasks"
-        description="Semua task dalam satu daftar, terurut dari yang paling mendesak."
-        meta="0 task"
+        title="Task"
+        description="Semua task dalam satu daftar. Urutan mengikuti yang kamu atur, bukan tenggat — tenggat hanya menandai mana yang mendesak."
+        meta={
+          tasks.length === 0
+            ? 'Belum ada task'
+            : `${activeCount} aktif · ${completedCount} selesai`
+        }
       />
 
-      <section aria-label="Daftar task" className="bento">
-        <EmptyState
-          icon={ListChecks}
-          title="Belum ada task"
-          description="Task yang kamu tambahkan akan muncul di sini, lengkap dengan prioritas dan tenggatnya."
-          className="py-16"
-        />
+      <QuickAddTask nextOrder={nextOrder} onCreate={createTask} />
+
+      <TaskFilters counts={counts} />
+
+      <section aria-label="Daftar task" className="bento px-2 py-3 sm:px-3">
+        {visible.length > 0 ? (
+          <TaskList
+            tasks={visible}
+            todayKey={todayKey}
+            onToggle={handleToggle}
+            onUpdate={handleUpdate}
+            onRequestDelete={setPendingDelete}
+          />
+        ) : tasks.length === 0 ? (
+          <EmptyState
+            icon={ListChecks}
+            title="Belum ada task"
+            description="Task yang kamu tambahkan akan muncul di sini, lengkap dengan prioritas dan tenggatnya."
+            className="py-14"
+          />
+        ) : (
+          <EmptyState
+            icon={SearchX}
+            title="Tidak ada task yang cocok"
+            description="Kombinasi filter ini tidak menyisakan satu task pun. Longgarkan filternya untuk melihat sisanya."
+            action={
+              <Button type="button" variant="outline" size="sm" onClick={resetFilters}>
+                Reset filter
+              </Button>
+            }
+            className="py-12"
+          />
+        )}
       </section>
 
-      <section className="rounded-2xl border border-border bg-card-soft px-4 py-3.5 text-[0.8125rem] leading-relaxed text-muted-foreground">
-        <span className="font-semibold text-foreground">Urutan tampilan.</span> Task terlambat
-        lebih dulu, lalu yang bertenggat hari ini, lalu sisanya menurut prioritas. Tanggal
-        mengikuti zona waktu WITA.
-      </section>
+      <Dialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null)
+        }}
+      >
+        <DialogContent>
+          <DialogBody className="pt-5">
+            <DialogHeader>
+              <DialogTitle>Hapus task ini?</DialogTitle>
+              <DialogDescription>
+                {pendingDelete ? `"${pendingDelete.title}"` : 'Task ini'} akan dihapus dari daftar.
+                Kamu punya 5 detik untuk mengurungkannya lewat notifikasi setelah ini.
+              </DialogDescription>
+            </DialogHeader>
+          </DialogBody>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="outline">
+                Batal
+              </Button>
+            </DialogClose>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => {
+                void handleConfirmDelete()
+              }}
+            >
+              Hapus task
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

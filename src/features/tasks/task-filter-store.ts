@@ -1,0 +1,44 @@
+import { create } from 'zustand'
+import { useShallow } from 'zustand/react/shallow'
+import type { TaskDueFilter, TaskFilters, TaskPriorityFilter, TaskStatusFilter } from './task-selectors'
+
+export const DEFAULT_TASK_FILTERS: TaskFilters = {
+  status: 'active',
+  priority: 'all',
+  due: 'all',
+  query: '',
+}
+
+type TaskFilterState = TaskFilters & {
+  setStatus: (status: TaskStatusFilter) => void
+  setPriority: (priority: TaskPriorityFilter) => void
+  setDue: (due: TaskDueFilter) => void
+  setQuery: (query: string) => void
+  reset: () => void
+}
+
+/**
+ * Session-only filter state. It is deliberately *not* persisted: opening the
+ * app should always show the working list, not last week's narrow search.
+ * Product data never lives here — only view state.
+ */
+export const useTaskFilterStore = create<TaskFilterState>()((set) => ({
+  ...DEFAULT_TASK_FILTERS,
+  setStatus: (status) => set({ status }),
+  setPriority: (priority) => set({ priority }),
+  setDue: (due) => set({ due }),
+  setQuery: (query) => set({ query }),
+  reset: () => set(DEFAULT_TASK_FILTERS),
+}))
+
+/** Selector hook so a component re-renders only for the filters it reads. */
+export function useTaskFilters(): TaskFilters {
+  return useTaskFilterStore(
+    useShallow((state) => ({
+      status: state.status,
+      priority: state.priority,
+      due: state.due,
+      query: state.query,
+    })),
+  )
+}
