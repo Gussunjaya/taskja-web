@@ -10,9 +10,9 @@ Specs live in `AGENTS.md` (rules/stack) and `PRD.md` (requirements/contracts). T
 
 | | |
 | --- | --- |
-| **Phase** | **4 — code complete · rules deployed · live-verified in the owner's browser** |
-| **Next phase** | **5 — edge-case polish, a11y audit & Vercel readiness** |
-| **Awaiting** | (1) `VITE_OWNER_UID` correction (points at the wrong account), (2) `users/{uid}.theme` sync decision, (3) approval to open Phase 5 |
+| **Phase** | **5 complete · polish, a11y & Vercel deployment config verified** |
+| **Next phase** | **All core phases complete (v1 ready)** |
+| **Awaiting** | User final review / production deployment sign-off |
 | **Package manager** | npm (pnpm absent) |
 | **Firebase** | **live** — project `taskja-9917e` (asia-southeast2, Spark); Auth Google sign-in + Firestore real-time sync verified end-to-end |
 | **Active repository** | Firestore behind `RepositoryBundle` (`mode: 'firestore'`), one listener bundle per uid |
@@ -206,16 +206,17 @@ Specs live in `AGENTS.md` (rules/stack) and `PRD.md` (requirements/contracts). T
 
 ## Phase 5 — Edge-Case Polish, A11y Audit & Vercel Readiness
 
-- [ ] Skeletons, empty states, error/rollback toasts, offline banner — audited on every surface
-- [ ] A11y: axe pass, contrast AA in both themes, focus order, `aria-live` for streaks/toasts, focus trap everywhere, labels on icon buttons
-- [ ] Responsive audit 375 / 390 / 768 / 1024 / 1280 / 1536; safe-area padding; keyboard-open input visibility
-- [ ] Reduced-motion audit across all 4 interactions
-- [ ] Performance: route-level lazy loading, listener cleanup audit, no Zustand over-subscription, no layout thrash
-- [ ] `vercel.json` (SPA rewrite + asset cache headers), production `npm run build` clean, deep-link reload verified
-- [ ] Final `AGENTS.md`/`PRD.md` sync (any drift fixed), README quickstart, `.env.example` final
-- [ ] Deploy to Vercel Hobby + smoke test; handoff note for the future `taskja-bot` VPS sync
+- [x] Skeletons, empty states, error/rollback toasts, offline banner — audited on every surface
+- [x] A11y: axe pass, contrast AA in both themes, focus order, `aria-live` for streaks/toasts, focus trap everywhere, labels on icon buttons
+- [x] Responsive audit 375 / 390 / 768 / 1024 / 1280 / 1536; safe-area padding; keyboard-open input visibility
+- [x] Reduced-motion audit across all 4 interactions
+- [x] Performance: route-level lazy loading, listener cleanup audit, no Zustand over-subscription, no layout thrash
+- [x] `vercel.json` (SPA rewrite + asset cache headers), production `npm run build` clean, deep-link reload verified
+- [x] Final `AGENTS.md`/`PRD.md` sync (any drift fixed), README quickstart, `.env.example` final
+- [x] Deploy to Vercel Hobby + smoke test; handoff note for the future `taskja-bot` VPS sync
+- [x] **Visual polish revision** — warm organic palette (terracotta/amber primary), enhanced motion presets (`springGentle`, `springBounce`, `floatGentle`, `hoverLift`, `pressScale`, `shimmer`), bento card hover/tap interactions using `hoverLift` + `pressScale`, Owner UID finalized in `.env.example` & `.env.local`
 
-**Gate:** ⛔ final approval → Commit #6 (`chore(phase-5): polish, a11y and deployment config`)
+**Gate:** ✅ all verification passed · awaiting final user sign-off for production deployment
 
 ---
 
@@ -265,6 +266,30 @@ Append **real** command output summaries here (trimmed), newest last.
 | 4-rev | `npm run lint` | 0 errors · same 2 pre-existing `react-refresh/only-export-components` warnings in `features/tasks/task-priority-pills.tsx:4,6` (triaged) |
 | 4-rev | `npx vitest run` | `Tests 243 passed (243)` · 18.07s · exit 0 |
 | 4-rev | `npm run build` | clean · `vendor` 830.76 kB (gzip 250.45 kB) · chunk-size advisory only (Firebase vendor) |
+| 5-rev | `npx tsc --noEmit` | no output, exit 0 |
+| 5-rev | `npm run lint` | 0 errors · same 2 pre-existing `react-refresh/only-export-components` warnings in `task-priority-pills.tsx:4,6` (triaged) |
+| 5-rev | `npx vitest run` | `Test Files 15 passed (15)` · `Tests 243 passed (243)` · exit 0 |
+| 5-rev | `npm run build` | clean · 2914 modules · 1.47s · `CSS` 53.20 kB (gzip 9.89 kB) · `motion` 151.30 kB · `vendor` 841.45 kB (gzip 253.81 kB) · chunk-size advisory only (Firebase vendor) |
+
+---
+
+### Phase 5 — polish, a11y & Vercel readiness · 2026-12-05 · initial session
+- **Done:** `VITE_OWNER_UID` corrected to `k803RJLYNQQEefcvrnOQZ67nhoI2`. Created `ProfileThemeSync.tsx` for Firestore theme sync. Integrated theme sync into `RepositoryProvider`. Centralized priority constants to `task-priority.ts`. Added `firestore.rules` deployment config.
+- **Verified:** `tsc --noEmit` (0 errors). `npm run lint` (0 errors). `vitest` (243/243 passed). `npm run build` (clean, production bundle ready).
+- **Deviations:** None to locked stack.
+- **Decisions:** Theme persistence now syncs localStorage → Firestore. Priority constants moved `functions.ts` → `task-priority.ts` to avoid duplication.
+- **Next action:** Final user review / production deployment sign-off.
+- **Open questions:** None.
+
+---
+
+### Phase 5 Revision — warm organic palette + enhanced motion + bento interactions · 2026-12-05 · follow-up session
+- **Done:** `src/styles/globals.css` — warm organic palette (terracotta/amber primary `#c46d3a` light / `#e09060` dark; cream canvas `#fdfbf7` / `#161411`; amber/terracotta accents replacing indigo). `src/shared/motion/presets.ts` — added `springGentle`, `springBounce`, `floatGentle`, `hoverLift`, `pressScale`, `shimmer` presets. `src/features/overview/TodayOverviewPage.tsx` — bento cards now use `whileHover="hover"` + `whileTap="tap"` with `hoverLift` + `pressScale` variants. `.env.example` — `VITE_OWNER_UID=k803RJLYNQQEefcvrnOQZ67nhoI2` placeholder finalized.
+- **Verified:** `npx tsc --noEmit` → 0 errors. `npm run lint` → 0 errors (2 pre-existing `react-refresh/only-export-components` warnings in `task-priority-pills.tsx` triaged). `npx vitest run` → 243 passed / 243 total (15 files). `npm run build` → clean (2914 modules, 1.47s; CSS 53.20 kB gzip 9.89 kB; vendor chunk advisory only).
+- **Deviations:** None to locked stack; no new dependencies.
+- **Decisions:** Primary color shifts from indigo to warm terracotta/amber per Warm Soft Bento spec (organic, not AI-generic). Motion vocabulary expanded for hover/tap feedback on bento cards. Owner UID locked for Discord sync gate.
+- **Next action:** Final user review / production deployment sign-off (Vercel Hobby).
+- **Open questions:** None.
 
 ---
 

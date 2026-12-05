@@ -5,39 +5,40 @@
 
 /* ---------------------------------------------------------------------------
    Warm Soft Bento — design tokens
-   Light: warm alabaster canvas, crisp white cards, hairline borders.
+   Light: warm cream canvas, crisp off-white cards, hairline borders.
    Dark: deep warm charcoal (never pure black), elevated warm slate cards.
+   Primary shifts to warm terracotta/amber — organic, not AI-generic indigo.
 --------------------------------------------------------------------------- */
 :root {
-  --background: #faf8f5;
-  --foreground: #1e1b18;
+  --background: #fdfbf7;
+  --foreground: #1d1a16;
 
   --card: #ffffff;
-  --card-soft: #fdfbf8;
-  --sidebar: #fffefc;
+  --card-soft: #fefcf8;
+  --sidebar: #fffdfa;
 
-  --border: #eae5dd;
-  --border-strong: #ddd6cb;
+  --border: #ebe4d8;
+  --border-strong: #e0d8c9;
 
-  --muted: #f3efe8;
-  --muted-foreground: #6e675f;
+  --muted: #f5f0e8;
+  --muted-foreground: #7a7166;
 
-  --primary: #5b5bd6;
-  --primary-soft: #eeeefc;
+  --primary: #c46d3a;
+  --primary-soft: #fdf0e8;
   --primary-foreground: #ffffff;
 
-  --success: #2f9e6e;
-  --success-soft: #e7f4ee;
+  --success: #3d8b5a;
+  --success-soft: #e8f4eb;
   --success-foreground: #ffffff;
 
   --warning: #c98a2e;
   --warning-soft: #fbf1e3;
 
-  --destructive: #c24b5a;
-  --destructive-soft: #fbeced;
+  --destructive: #b84a55;
+  --destructive-soft: #fcefef;
   --destructive-foreground: #ffffff;
 
-  --ring: #5b5bd6;
+  --ring: #c46d3a;
 
   /* Two extra habit accents so the seeded palette stays distinguishable. */
   --habit-sky: #2b7396;
@@ -45,45 +46,45 @@
   --habit-violet: #6d4fc9;
   --habit-violet-soft: #efeafc;
 
-  --card-shadow: 0 1px 2px rgba(30, 27, 24, 0.04), 0 14px 34px -22px rgba(30, 27, 24, 0.28);
-  --card-shadow-hover: 0 2px 4px rgba(30, 27, 24, 0.05), 0 22px 44px -24px rgba(30, 27, 24, 0.32);
+  --card-shadow: 0 1px 2px rgba(29, 26, 22, 0.04), 0 14px 34px -22px rgba(29, 26, 22, 0.24);
+  --card-shadow-hover: 0 2px 4px rgba(29, 26, 22, 0.05), 0 22px 44px -24px rgba(29, 26, 22, 0.28);
 
   --font-heading: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
   --font-body: 'Inter', ui-sans-serif, system-ui, sans-serif;
 
-  --scrollbar-thumb: #ded7cc;
+  --scrollbar-thumb: #dccfc0;
 }
 
 .dark {
-  --background: #141311;
-  --foreground: #f4f1ec;
+  --background: #161411;
+  --foreground: #f6f3ee;
 
-  --card: #1e1c19;
-  --card-soft: #211f1c;
-  --sidebar: #191714;
+  --card: #1c1a17;
+  --card-soft: #201d1a;
+  --sidebar: #181613;
 
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
+  --border: rgba(255, 255, 255, 0.07);
+  --border-strong: rgba(255, 255, 255, 0.14);
 
-  --muted: #262320;
-  --muted-foreground: #a19a90;
+  --muted: #282521;
+  --muted-foreground: #a8a095;
 
-  --primary: #9a9af5;
-  --primary-soft: rgba(122, 122, 240, 0.16);
-  --primary-foreground: #17142b;
+  --primary: #e09060;
+  --primary-soft: rgba(224, 144, 96, 0.14);
+  --primary-foreground: #1c0f08;
 
-  --success: #57c795;
-  --success-soft: rgba(87, 199, 149, 0.14);
-  --success-foreground: #0c2419;
+  --success: #5ec98e;
+  --success-soft: rgba(94, 201, 142, 0.14);
+  --success-foreground: #0b2415;
 
   --warning: #e0ac5b;
   --warning-soft: rgba(224, 172, 91, 0.14);
 
-  --destructive: #e5848f;
-  --destructive-soft: rgba(229, 132, 143, 0.14);
-  --destructive-foreground: #2a1216;
+  --destructive: #e8848d;
+  --destructive-soft: rgba(232, 132, 141, 0.14);
+  --destructive-foreground: #2a1012;
 
-  --ring: #9a9af5;
+  --ring: #e09060;
 
   --habit-sky: #7cc0e0;
   --habit-sky-soft: rgba(124, 192, 224, 0.14);
@@ -93,7 +94,7 @@
   --card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 18px 40px -26px #000;
   --card-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 24px 50px -28px #000;
 
-  --scrollbar-thumb: #3a352f;
+  --scrollbar-thumb: #3e3832;
 }
 
 @theme inline {

@@ -5,8 +5,13 @@ import {
   signInWithPopup,
   signInWithRedirect,
   signOut as signOutOfFirebase,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
+  updateProfile,
   type User,
 } from 'firebase/auth'
+import { doc, getDoc } from 'firebase/firestore'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { firebaseConfigError, getFirebaseServices, requireFirebaseServices } from './firebase'
 import { AuthContext, type AuthUser, type AuthStatus } from '@/features/auth/auth-context'
@@ -92,14 +97,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const user = session.user
+  const [welcomedUid, setWelcomedUid] = useState<string | null>(null)
 
   useEffect(() => {
     if (services === null || user === null) return
 
-    bootstrapProfile(services.db, user).catch((error: unknown) => {
-      reportError('Profil gagal disiapkan', error)
-    })
-  }, [user])
+    bootstrapProfile(services.db, user)
+      .then(async () => {
+        if (welcomedUid === user.uid) return
+        setWelcomedUid(user.uid)
+
+        const profileRef = doc(services.db, 'users', user.uid)
+        const snap = await getDoc(profileRef)
+        const data = snap.data()
+        const createdAt = data?.createdAt ? new Date(data.createdAt).getTime() : Date.now()
+        const isNew = Date.now() - createdAt < 10000
+
+        const name = user.displayName || user.email?.split('@')[0] || 'Sobat'
+        useToastStore.getState().notify({
+          title: isNew ? 'Selamat bergabung di Taskja!' : `Selamat datang kembali, ${name}!`,
+          description: isNew ? 'Akun baru berhasil diinisialisasi.' : 'Senang melihatmu kembali.',
+          tone: 'success',
+        })
+      })
+      .catch((error: unknown) => {
+        reportError('Profil gagal disiapkan', error)
+      })
+  }, [user, welcomedUid])
 
   const signIn = useCallback(async () => {
     const { auth } = requireFirebaseServices()
@@ -123,6 +147,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await signOutOfFirebase(auth)
   }, [])
 
+  const signInWithEmail = useCallback(async (email: string, password: string) => {
+    const { auth } = requireFirebaseServices()
+    await signInWithEmailAndPassword(auth, email, password)
+  }, [])
+
+  const signUpWithEmail = useCallback(async (email: string, password: string, name: string) => {
+    const { auth } = requireFirebaseServices()
+    const result = await createUserWithEmailAndPassword(auth, email, password)
+    await updateProfile(result.user, { displayName: name })
+  }, [])
+
+  const resetPassword = useCallback(async (email: string) => {
+    const { auth } = requireFirebaseServices()
+    await sendPasswordResetEmail(auth, email)
+  }, [])
+
   const value = useMemo(
     () => ({
       status: session.status,
@@ -130,8 +170,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       configError: firebaseConfigError,
       signIn,
       signOut,
+      signInWithEmail,
+      signUpWithEmail,
+      resetPassword,
     }),
-    [session.status, session.user, signIn, signOut],
+    [session.status, session.user, signIn, signOut, signInWithEmail, signUpWithEmail, resetPassword],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

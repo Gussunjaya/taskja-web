@@ -22,6 +22,10 @@ export function RepositoryProvider({ uid, children }: { uid: string; children: R
   )
 
   useEffect(() => {
+    if (!uid) {
+      releaseOtherFirestoreBundles('__LOGOUT__')
+      return
+    }
     releaseOtherFirestoreBundles(uid)
   }, [uid])
 

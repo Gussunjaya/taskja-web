@@ -10,6 +10,7 @@ import { useHabitLogs, useHabits } from '@/features/habits/use-habits'
 import type { Habit } from '@/features/habits/habit-schema'
 import { describeTaskDue, isTaskOverdue } from '@/features/tasks/task-selectors'
 import { TASK_PRIORITY_LABEL } from '@/features/tasks/task-priority'
+import { UrgentTaskReminderModal } from '@/features/tasks/UrgentTaskReminderModal'
 import { useTasks } from '@/features/tasks/use-tasks'
 import type { Task } from '@/features/tasks/task-schema'
 import { useNow } from '@/shared/hooks/use-now'
@@ -295,7 +296,9 @@ export function TodayOverviewPage() {
         <motion.section
           variants={fadeUp}
           aria-labelledby="overview-progress-heading"
-          className="bento md:col-span-1 lg:col-span-4"
+          className="bento md:col-span-1 lg:col-span-4 bento-hover"
+          whileHover="hover"
+          whileTap="tap"
         >
           <h2 id="overview-progress-heading" className="font-display text-[0.9375rem] font-semibold">
             Hari ini
@@ -309,7 +312,9 @@ export function TodayOverviewPage() {
         <motion.section
           variants={fadeUp}
           aria-labelledby="overview-focus-heading"
-          className="bento md:col-span-1 lg:col-span-8"
+          className="bento md:col-span-1 lg:col-span-8 bento-hover"
+          whileHover="hover"
+          whileTap="tap"
         >
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
             <div className="min-w-0">
@@ -358,7 +363,9 @@ export function TodayOverviewPage() {
         <motion.section
           variants={fadeUp}
           aria-labelledby="overview-habit-heading"
-          className="bento md:col-span-1 lg:col-span-8"
+          className="bento md:col-span-1 lg:col-span-8 bento-hover"
+          whileHover="hover"
+          whileTap="tap"
         >
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
             <div className="min-w-0">
@@ -412,7 +419,9 @@ export function TodayOverviewPage() {
         <motion.section
           variants={fadeUp}
           aria-labelledby="overview-streak-heading"
-          className="bento flex flex-col md:col-span-1 lg:col-span-4"
+          className="bento flex flex-col md:col-span-1 lg:col-span-4 bento-hover"
+          whileHover="hover"
+          whileTap="tap"
         >
           <div className="flex items-center justify-between gap-3">
             <h2
@@ -450,7 +459,9 @@ export function TodayOverviewPage() {
 
         <motion.aside
           variants={fadeUp}
-          className="rounded-3xl bg-primary-soft/60 p-5 sm:p-6 md:col-span-2 lg:col-span-12"
+          className="rounded-3xl bg-primary-soft/60 p-5 sm:p-6 md:col-span-2 lg:col-span-12 bento-hover"
+          whileHover="hover"
+          whileTap="tap"
         >
           <div className="flex items-center gap-2 text-primary">
             <Clock aria-hidden="true" className="size-4" />
@@ -462,6 +473,8 @@ export function TodayOverviewPage() {
           </p>
         </motion.aside>
       </motion.div>
+
+      <UrgentTaskReminderModal tasks={tasks} onDismiss={() => {}} />
     </div>
   )
 }

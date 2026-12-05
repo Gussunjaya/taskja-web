@@ -18,22 +18,17 @@
       rel="stylesheet"
     />
     <script>
-      // Applies the saved theme before first paint so there is no light/dark flash.
+      // Apply saved theme before first paint.
       (function () {
         try {
           var raw = localStorage.getItem('taskja-ui');
-          var theme = raw ? JSON.parse(raw).state.theme : 'system';
-          var isDark =
-            theme === 'dark' ||
-            (theme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var theme = raw ? JSON.parse(raw).state.theme : 'light';
           var root = document.documentElement;
-          root.classList.toggle('dark', isDark);
-          root.style.colorScheme = isDark ? 'dark' : 'light';
+          root.classList.toggle('dark', theme === 'dark');
+          root.style.colorScheme = theme;
           var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', isDark ? '#141311' : '#faf8f5');
-        } catch (error) {
-          document.documentElement.classList.remove('dark');
-        }
+          if (meta) meta.setAttribute('content', theme === 'dark' ? '#141311' : '#faf8f5');
+        } catch (error) {}
       })();
     </script>
   </head>

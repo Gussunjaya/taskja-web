@@ -211,12 +211,16 @@ function habitLogDoc(log: HabitLog): DocumentData {
 }
 
 function reportListenerError(label: string, error: unknown): void {
-  useToastStore.getState().notify({
-    title: `Gagal memuat ${label}`,
-    description: error instanceof Error ? error.message : 'Muat ulang halaman untuk mencoba lagi.',
-    tone: 'danger',
-  })
-}
+    // Suppress permission denied errors that happen during sign out race conditions
+    if (error instanceof Error && error.message.includes('Missing or insufficient permissions')) {
+      return
+    }
+    useToastStore.getState().notify({
+      title: `Gagal memuat ${label}`,
+      description: error instanceof Error ? error.message : 'Muat ulang halaman untuk mencoba lagi.',
+      tone: 'danger',
+    })
+  }
 
 export function createFirestoreRepositories(db: Firestore, uid: string): FirestoreRepositoryBundle {
   const tasksStore = createStore<Task[]>([])
@@ -270,7 +274,9 @@ export function createFirestoreRepositories(db: Firestore, uid: string): Firesto
       profileReported()
     },
     (error) => {
-      reportListenerError('profil', error)
+      if (!(error instanceof Error) || !error.message.includes('Missing or insufficient permissions')) {
+        reportListenerError('profil', error)
+      }
       profileReported()
     },
   )
@@ -282,7 +288,9 @@ export function createFirestoreRepositories(db: Firestore, uid: string): Firesto
       tasksReported()
     },
     (error) => {
-      reportListenerError('task', error)
+      if (!(error instanceof Error) || !error.message.includes('Missing or insufficient permissions')) {
+        reportListenerError('task', error)
+      }
       tasksReported()
     },
   )
@@ -294,7 +302,9 @@ export function createFirestoreRepositories(db: Firestore, uid: string): Firesto
       habitsReported()
     },
     (error) => {
-      reportListenerError('kebiasaan', error)
+      if (!(error instanceof Error) || !error.message.includes('Missing or insufficient permissions')) {
+        reportListenerError('kebiasaan', error)
+      }
       habitsReported()
     },
   )
@@ -306,7 +316,9 @@ export function createFirestoreRepositories(db: Firestore, uid: string): Firesto
       habitLogsReported()
     },
     (error) => {
-      reportListenerError('riwayat check-in', error)
+      if (!(error instanceof Error) || !error.message.includes('Missing or insufficient permissions')) {
+        reportListenerError('riwayat check-in', error)
+      }
       habitLogsReported()
     },
   )
