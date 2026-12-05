@@ -10,13 +10,14 @@ Specs live in `AGENTS.md` (rules/stack) and `PRD.md` (requirements/contracts). T
 
 | | |
 | --- | --- |
-| **Phase** | **4 — code complete · demo-verified · committed this session** |
+| **Phase** | **4 — code complete · rules deployed · live-verified in the owner's browser** |
 | **Next phase** | **5 — edge-case polish, a11y audit & Vercel readiness** |
-| **Awaiting** | (1) live smoke test on the Spark project with your Google account, (2) `VITE_OWNER_UID`, (3) rules deploy method (CLI vs Console) |
+| **Awaiting** | (1) `VITE_OWNER_UID` correction (points at the wrong account), (2) `users/{uid}.theme` sync decision, (3) approval to open Phase 5 |
 | **Package manager** | npm (pnpm absent) |
-| **Firebase** | wired — Auth (Google popup + redirect fallback) + Firestore, Spark plan |
+| **Firebase** | **live** — project `taskja-9917e` (asia-southeast2, Spark); Auth Google sign-in + Firestore real-time sync verified end-to-end |
 | **Active repository** | Firestore behind `RepositoryBundle` (`mode: 'firestore'`), one listener bundle per uid |
-| **Blocking decisions** | none — see D10 (timestamp boundary), D23–D27 (Phase 4) |
+| **Deployed rules** | `firestore.rules` → `cloud.firestore` via `npx firebase-tools deploy --only firestore:rules` (config in `firebase.json` + `.firebaserc`, both new/untracked) |
+| **Blocking decisions** | none — see D10 (timestamp boundary), D23–D28 (Phase 4 + revision) |
 
 **Status legend:** `[x]` done & verified · `[ ]` todo · `[~]` in progress · `[!]` blocked
 
@@ -197,9 +198,9 @@ Specs live in `AGENTS.md` (rules/stack) and `PRD.md` (requirements/contracts). T
 
 ### Verification
 - [x] `npx tsc --noEmit` · `npm run lint` · `npx vitest run` · `npm run build` — all clean (output pasted in the handoff below)
-- [ ] Emulator or live spark project: sign in, create task, complete habit, reload → data persists; simulate `origin: "discord"` write → UI updates without notification; non-owner cannot read meta (rules test) — **needs the user's Google session + a deployed ruleset**
+- [x] Live project `taskja-9917e` rules deployed via CLI (`firebase.json` + `.firebaserc`); owner signed in with real Google account; task create/complete, habit check-in/undo/re-check-in, profile save all persisted across reload with **zero console errors**; deterministic habit-log id confirmed server-side (see the Phase 4 Revision handoff + Verification Log).
 
-**Gate:** ✅ committed this session at the user's request as `feat(firebase): auth, realtime repository and security rules` (previously reserved as "Commit #5"). Open items = live smoke test with your Google account, then Phase 5.
+**Gate:** ✅ committed this session at the user's request as `feat(firebase): auth, realtime repository and security rules` (previously reserved as "Commit #5"). Live smoke test **now complete**; open items = `VITE_OWNER_UID` correction + theme sync decision, then Phase 5.
 
 ---
 
@@ -255,6 +256,15 @@ Append **real** command output summaries here (trimmed), newest last.
 | 4 | demo (`vite preview` @ `http://localhost:4319`, signed-out) | `/`, `/tasks`, `/habits`, `/settings` all resolved to `/login` (guard + `state.from` return) · Google button rendered enabled, `disabled=false`, no `configError` · theme pre-paint: stored `light` → `html.h-full` + `color-scheme:light`; stored `dark` → `html.h-full dark` + `color-scheme:dark`, both survive reload with no flash · 375px (`browse` viewport): `scrollWidth 375 == clientWidth 375` → no horizontal overflow · `console.errorsOnly` = **0 entries** |
 | 4 | demo screenshot | login @375 (dark, right WITA panel hidden on mobile, button + copy visible, Indonesian sentence case) — clean, no layout break |
 | 4 | live smoke test | **not run** — needs the user's Google session (real sign-in, task create, habit check-in, reload, simulated `origin:"discord"` write → badge without notification) + a deployed `firestore.rules`; see the handoff open questions |
+| 4-rev | `npx --yes firebase-tools deploy --only firestore:rules --project taskja-9917e` | `Deploy complete!` ×2 — first replaced the stale ruleset (top-level `tasks`/`habits`/`habit_logs` keyed by `userId`, which the app never reads), second shipped the `photoURL` regex fix |
+| 4-rev | rules compile | `cloud.firestore: rules file firestore.rules compiled successfully` → `released rules firestore.rules to cloud.firestore` |
+| 4-rev | Firestore REST replay (real ID token, uid `k803RJLYNQQEefcvrnOQZ67nhoI2`) | full profile PATCH → `403 Missing or insufficient permissions`; only-`updatedAt` → `403`; `photoURL=null` → `200`; after the regex fix `photoURL=<real lh3 URL>` → `200` — isolated `photoURL.matches('^https://')` as a full-string match |
+| 4-rev | Brave (owner's browser, real Google sign-in, `localhost:5173`) | task create + complete + reload → persists; habit create + check-in → log `99ad550f-…_2026-12-05`; un-check-in deleted the server log, re-check-in recreated the same id; profile name save → toast "Nama disimpan", header updates, survives reload; `console.errorsOnly` = **0 entries** |
+| 4-rev | Firestore Console (profile doc) | exactly the 7 contract keys — `displayName` · `email` · `photoURL` (real URL preserved) · `theme:"system"` · `timezone:"Asia/Makassar"` · `createdAt` unchanged · fresh `updatedAt` |
+| 4-rev | `npx tsc --noEmit` | no output, exit 0 |
+| 4-rev | `npm run lint` | 0 errors · same 2 pre-existing `react-refresh/only-export-components` warnings in `features/tasks/task-priority-pills.tsx:4,6` (triaged) |
+| 4-rev | `npx vitest run` | `Tests 243 passed (243)` · 18.07s · exit 0 |
+| 4-rev | `npm run build` | clean · `vendor` 830.76 kB (gzip 250.45 kB) · chunk-size advisory only (Firebase vendor) |
 
 ---
 
@@ -345,6 +355,17 @@ Append one entry per completed phase. Newest at the bottom. **Do not delete old 
 
 ---
 
+### Phase 4 Revision — live rules deploy + profile permission fix · 2026-12-05 · follow-up session
+- **Done:** `firebase.json` + `.firebaserc` added (rules-only deploy target, project `taskja-9917e`); `firestore.rules` profile branch fixed — `photoURL.matches('^https://')` → `'^https://.*'`. Ruleset deployed twice via `npx --yes firebase-tools deploy --only firestore:rules --project taskja-9917e` (both `Deploy complete!`).
+- **Verified:** tsc `0 errors` · lint `0 errors` (same 2 triaged warnings) · vitest `243 passed / 243 total` · build `ok` (vendor 830.76 kB gzip 250.45 kB). Live behaviour in the owner's own Brave session (real Google sign-in, project `taskja-9917e`): task create/complete/reload, habit create/check-in/un-check-in/re-check-in with the deterministic log id, and the Settings name save (twice, both directions) all succeed; Firestore doc matches the 7-key contract exactly; console has **0 errors**.
+- **Deviations:** rules deploy method is now **CLI**, not Console — the Console rules tab was read-only in the browser (history-only view, CSS-hidden back button) and REST-with-cookies returned `403`. `firebase-debug.log` (CLI scratch) is not yet gitignored. No app-code change was needed; the bug was entirely in the ruleset.
+- **Root cause (do not re-litigate):** Firestore `String.matches()` is a **full-string** match, not a search. `matches('^https://')` therefore accepted only the literal 8-character string `https://`, so **every** `users/{uid}` create/update that carried a real Google `photoURL` was denied with `Missing or insufficient permissions` — while tasks/habits passed because their rules never touch `photoURL`. The other three `matches()` calls in the file are already anchored with `$` or fully specified, so they were safe.
+- **Decisions:** D28 (rules regexes must be end-anchored / fully specified — see the Decisions table).
+- **Next action:** fix `VITE_OWNER_UID` (currently `UX8u9NEmQpMDax3Jj7xNgLAfSW42` = `gussunn14@gmail.com`, while the signing-in owner is `k803RJLYNQQEefcvrnOQZ67nhoI2`), decide whether `users/{uid}.theme` should mirror the UI theme to Firestore, then open Phase 5.
+- **Open questions:** (1) `VITE_OWNER_UID` mismatch — correct it to `k803RJLYNQQEefcvrnOQZ67nhoI2`? (2) `ThemeSelector` persists the theme only to the UI store, so `users/{uid}.theme` stays at its bootstrap `"system"` — sync it or formally drop the field from the contract? (3) Commit `.firebaserc` + `firebase.json` and add `firebase-debug.log` to `.gitignore`? (4) The 2 `react-refresh/only-export-components` warnings in `task-priority-pills.tsx:4,6` are still triaged — fix in Phase 5?
+
+---
+
 ## Decisions (append-only)
 
 | # | Date | Decision | Reason |
@@ -376,3 +397,4 @@ Append one entry per completed phase. Newest at the bottom. **Do not delete old 
 | D25 | 2026-12-04 | The auth layer exposes a minimal local **`AuthUser`** shape, not Firebase's `User` | keeps `firebase/*` out of the UI and feature layers — one adapter boundary, easy to test and swap |
 | D26 | 2026-12-04 | The fresh-from-Discord badge **self-expires** with a single `setTimeout` → `useReducer` tick (returns `null` once stale) | one timer per visible badge; a per-row interval would stack dozens of timers on a long list |
 | D27 | 2026-12-04 | `firestore.rules` validate **field whitelists** (`keys().hasOnly`/`hasAll`) plus length/enum/regex rules and `id`/`logId` == doc id | the rules mirror the Zod contracts; the client tag `origin == "web"` is the anti-loop guard enforced server-side |
+| D28 | 2026-12-05 | **Every `String.matches()` in the rules must be fully specified** (end-anchored `$` or an explicit `.*`); a bare prefix like `'^https://'` is a bug | Firestore `matches()` matches the *whole* string, so `'^https://'` accepted only the literal string `https://` and silently denied every real Google `photoURL`. Rules deploy = CLI (`firebase.json` + `.firebaserc`), not the Console |

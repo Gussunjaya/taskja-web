@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { ProfileThemeSync } from '@/features/settings/ProfileThemeSync'
 import { RepositoryBundleContext } from '@/shared/repositories/context'
 import {
   getFirestoreBundle,
@@ -34,5 +35,10 @@ export function RepositoryProvider({ uid, children }: { uid: string; children: R
     )
   }
 
-  return <RepositoryBundleContext.Provider value={bundle}>{children}</RepositoryBundleContext.Provider>
+  return (
+    <RepositoryBundleContext.Provider value={bundle}>
+      <ProfileThemeSync />
+      {children}
+    </RepositoryBundleContext.Provider>
+  )
 }

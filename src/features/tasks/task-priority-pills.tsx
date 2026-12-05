@@ -1,13 +1,6 @@
 import { cn } from '@/shared/lib/utils'
 import type { TaskPriority } from './task-schema'
-
-export const TASK_PRIORITY_ORDER: readonly TaskPriority[] = ['low', 'medium', 'high']
-
-export const TASK_PRIORITY_LABEL: Record<TaskPriority, string> = {
-  low: 'Rendah',
-  medium: 'Sedang',
-  high: 'Tinggi',
-}
+import { TASK_PRIORITY_LABEL, TASK_PRIORITY_ORDER } from './task-priority'
 
 const DOT_STYLE: Record<TaskPriority, string> = {
   low: 'bg-muted-foreground/50',

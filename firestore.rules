@@ -56,7 +56,7 @@ service cloud.firestore {
         && request.resource.data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
         && (request.resource.data.photoURL == null
           || (request.resource.data.photoURL is string
-            && request.resource.data.photoURL.matches('^https://')))
+            && request.resource.data.photoURL.matches('^https://.*')))
         && request.resource.data.theme in ['light', 'dark', 'system']
         && request.resource.data.timezone == 'Asia/Makassar'
         && isIso(request.resource.data.createdAt)

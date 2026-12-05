@@ -20,5 +20,9 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
+# firebase cli scratch
+firebase-debug.log*
+.firebase/*.log
+
 # browser tooling scratch
 .playwright-mcp/
