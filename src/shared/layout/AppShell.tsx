@@ -4,10 +4,13 @@ import { RouteFallback } from '@/shared/ui/route-fallback'
 import { DesktopSidebar } from './DesktopSidebar'
 import { MobileDrawer } from './MobileDrawer'
 import { TopBar } from './TopBar'
+import { PageTransition } from '@/components/motion/PageTransition'
+import { CursorAura } from '@/components/motion/CursorAura'
 
 export function AppShell() {
   return (
     <div className="flex min-h-dvh">
+      <CursorAura />
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:border focus:border-border focus:bg-card focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow-lg"
@@ -24,7 +27,9 @@ export function AppShell() {
         <main id="main-content" className="flex-1 px-4 pb-14 pt-6 sm:px-6 lg:px-8 lg:pt-8">
           <div className="mx-auto w-full max-w-[1180px]">
             <Suspense fallback={<RouteFallback />}>
-              <Outlet />
+              <PageTransition>
+                <Outlet />
+              </PageTransition>
             </Suspense>
           </div>
         </main>

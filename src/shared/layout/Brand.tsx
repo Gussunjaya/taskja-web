@@ -1,6 +1,7 @@
 import { Check } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { cn } from '@/shared/lib/utils'
+import { PeriodicSlice } from '@/components/motion/PeriodicSlice'
 
 type BrandProps = {
   /** Hides the wordmark for the collapsed rail while keeping it readable by screen readers. */
@@ -18,12 +19,14 @@ export function Brand({ collapsed = false, className }: BrandProps) {
         className,
       )}
     >
-      <span
-        aria-hidden="true"
-        className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm"
-      >
-        <Check className="size-[18px]" strokeWidth={3.25} />
-      </span>
+      <PeriodicSlice>
+        <span
+          aria-hidden="true"
+          className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm"
+        >
+          <Check className="size-[18px]" strokeWidth={3.25} />
+        </span>
+      </PeriodicSlice>
       <span className={cn('min-w-0', collapsed && 'sr-only')}>
         <span className="block font-display text-[0.9375rem] font-bold leading-none tracking-tight">
           Taskja

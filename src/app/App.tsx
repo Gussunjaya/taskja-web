@@ -5,6 +5,21 @@ import { TooltipProvider } from '@/shared/ui/tooltip'
 import { Toaster } from '@/shared/ui/toaster'
 import { AuthProvider } from './AuthProvider'
 import { router } from './router'
+import { IntroOverlay } from '@/components/motion/IntroOverlay'
+import { useAuth } from '@/features/auth/use-auth'
+import React from 'react'
+
+function AppContent() {
+  const { status } = useAuth()
+  const [introDone, setIntroDone] = React.useState(false)
+
+  return (
+    <>
+      <IntroOverlay onComplete={() => setIntroDone(true)} />
+      {status !== 'loading' && introDone && <RouterProvider router={router} />}
+    </>
+  )
+}
 
 export function App() {
   return (
@@ -13,7 +28,7 @@ export function App() {
         <TooltipProvider>
           <Toaster />
           <AuthProvider>
-            <RouterProvider router={router} />
+            <AppContent />
           </AuthProvider>
         </TooltipProvider>
       </MotionConfig>

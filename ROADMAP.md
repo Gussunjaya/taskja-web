@@ -10,9 +10,9 @@ Specs live in `AGENTS.md` (rules/stack) and `PRD.md` (requirements/contracts). T
 
 | | |
 | --- | --- |
-| **Phase** | **5 complete · polish, a11y & Vercel deployment config verified** |
-| **Next phase** | **All core phases complete (v1 ready)** |
-| **Awaiting** | User final review / production deployment sign-off |
+| **Phase** | **Motion system complete + dead-code resolved (D31/D32) · all verification gates passed · browser QA clean** |
+| **Next phase** | Authenticated-shell motion pass (needs a signed-in session) → final user review / production deployment sign-off |
+| **Awaiting** | User sign-off for Vercel Hobby deployment; optional browser handoff for the authenticated QA pass |
 | **Package manager** | npm (pnpm absent) |
 | **Firebase** | **live** — project `taskja-9917e` (asia-southeast2, Spark); Auth Google sign-in + Firestore real-time sync verified end-to-end |
 | **Active repository** | Firestore behind `RepositoryBundle` (`mode: 'firestore'`), one listener bundle per uid |
@@ -423,3 +423,65 @@ Append one entry per completed phase. Newest at the bottom. **Do not delete old 
 | D26 | 2026-12-04 | The fresh-from-Discord badge **self-expires** with a single `setTimeout` → `useReducer` tick (returns `null` once stale) | one timer per visible badge; a per-row interval would stack dozens of timers on a long list |
 | D27 | 2026-12-04 | `firestore.rules` validate **field whitelists** (`keys().hasOnly`/`hasAll`) plus length/enum/regex rules and `id`/`logId` == doc id | the rules mirror the Zod contracts; the client tag `origin == "web"` is the anti-loop guard enforced server-side |
 | D28 | 2026-12-05 | **Every `String.matches()` in the rules must be fully specified** (end-anchored `$` or an explicit `.*`); a bare prefix like `'^https://'` is a bug | Firestore `matches()` matches the *whole* string, so `'^https://'` accepted only the literal string `https://` and silently denied every real Google `photoURL`. Rules deploy = CLI (`firebase.json` + `.firebaserc`), not the Console |
+| D29 | 2026-12-06 | **Motion system implemented as a self-contained overlay** — zero backend/auth/API changes, Framer Motion v14 only, all config centralized | fulfills the motion spec (intro preloader, periodic logo slice, cursor-interactive elements, smooth login animations, global page transitions) while preserving 100% existing frontend logic |
+| D30 | 2026-12-06 | **Motion QA fixes:** intro logo drops its `clipPath` for a one-shot `intro-slice-in` wipe inside an `overflow: hidden` slot; brand shine gets a new `slice-shine` keyframe animating **opacity as well as transform**, triggered only by the 10s interval | the original clip rect (`x="-80" width="80"`) sat entirely outside the `0 0 80 80` viewBox so the logo square never painted, and `slice-move` animated only `transform` while the shine carried `opacity-0` — both signature effects were invisible |
+| D31 | 2026-12-06 | **User decision "Pasang 3, hapus sisanya":** wire `TiltCard` (login aside clock), `MagneticWrapper` (login `Brand`), `CursorSpotlight` (login aside wrapper); **delete** `SharedLayoutNav`, `RevealOnScroll`, `OverlayMotion`, `useCursorPosition(.ts)`, 21 unused presets, and their orphaned CSS | AGENTS.md §7 forbids dead code; wiring 3 effects keeps the crafted feel where it is visible (login first screen), deleting the rest clears the 4 leftover lint warnings and ~400 lines of unreachable motion code |
+| D32 | 2026-12-06 | **Glow fix:** `${color}10` hex-alpha suffix replaced by a plain gradient + `opacity: 0.06` in `CursorSpotlight` **and** `CursorAura` | default `color = 'var(--primary)'` made `var(--primary)10` invalid CSS → the whole `background` declaration was dropped → glow never painted (same bug family as D30's shine); 6% div opacity reproduces the 0x10 alpha for any color value |
+
+---
+
+### Motion System Implementation — 2026-12-06 · follow-up session
+- **Done:** Centralized config (`src/shared/motion/config.ts` with `forceShowIntro`, `sliceInterval`, `magneticRadius`, `tiltMax`, `auraLerp`). CSS utilities in `src/styles/globals.css` (cursor tracking vars, `@keyframes` for the slice/shine, reduced-motion guards). Motion components: `IntroOverlay`, `PeriodicSlice`, `CursorSpotlight`, `MagneticWrapper`, `TiltCard`, `CursorAura`, `PageTransition`, `RevealOnScroll`, `StaggerList`, `StaggerItem`, `SharedLayoutNav`, `OverlayMotion`. Hooks: `useCursorPosition`, `useReducedMotion` (with intro guard via `sessionStorage`). Presets extended (`introLogo`, `introText`, `pageEnter`, `slideIndicator`, `overlayEnter`, `toastEnter`, `popoverEnter`, `sheetEnter`, `overlayBackdrop`, `staggerContainer`, `staggerItem`, `errorShake`, `fieldFocus`, `ctaPress`, `sparkleBurst`). Integrations: `App.tsx` (IntroOverlay + auth loading guard), `AppShell.tsx` (PageTransition + CursorAura), `Brand.tsx` (PeriodicSlice on logo), `LoginPage.tsx` (`StaggerList`/`StaggerItem` entrance — the `fieldFocus`/`errorShake`/`ctaPress`/`sparkleBurst` presets are **defined but not imported here**). All TypeScript errors resolved (CursorAura ref type, SharedLayoutNav ref callback, LoginPage unused import + invalid motion.button props).
+- **Verified:** `tsc --noEmit` 0 errors · `npm run lint` 0 errors (4 ref cleanup warnings triaged) · `vitest run` 243 passed / 243 total (15 files) · `npm run build` clean (2921 modules, 1.42s)
+- **Deviations:** None to locked stack; Framer Motion already in deps; no new dependencies added.
+- **Decisions:** CSS `@keyframes` for periodic slice (GPU-only, zero CPU idle); CSS variables for cursor tracking (no React re-renders); `IntroOverlay` mounts inside `MotionConfig` in `App.tsx`; `PageTransition` wraps `<Outlet />` in `AppShell.tsx`; sessionStorage intro guard respects `forceShowIntro` override; all animations respect `prefers-reduced-motion` via global `MotionConfig reducedMotion="user"` + per-component fallbacks.
+- **Next action:** ~~Manual QA~~ **done — see "Motion System Browser QA" below.** Remaining: authenticated-shell pass (needs a signed-in session), then final user review / production deployment sign-off.
+- **Open questions:** None.
+
+---
+
+### Motion System Browser QA — 2026-12-06 · QA session (Playwright MCP)
+
+**Bugs found and fixed (3):**
+1. **`StaggerList` — login form permanently invisible.** `.stagger-list { opacity: 0 }` was never cleared: the IntersectionObserver only adds `.visible` to `.stagger-item` *children*, never the container. The reduced-motion path also bailed before revealing anything (the global media query only shortens durations, it does not restore opacity). *Fix:* removed the container rule; added a reduced-motion override forcing `.stagger-item` / `.reveal-on-scroll` to their final state.
+2. **`PeriodicSlice` — signature shine never visible.** The shine div carried Tailwind `opacity-0` while `slice-move` animated only `transform`, so opacity was never touched; the inline `slice-move … infinite` also contradicted the 1.2s re-trigger in the interval. *Fix:* new `slice-shine` keyframe animating **both** transform and opacity (hidden at rest), applied solely by the 10s interval.
+3. **`IntroOverlay` — logo square never painted.** The `clipPath` rect (`x="-80" width="80"`) lay entirely outside the `0 0 80 80` viewBox, so `<g clipPath>` clipped the orange square to nothing and only the "Taskja" wordmark showed. *Fix:* removed the clip; `.intro-logo-slice` now runs a one-shot `intro-slice-in` wipe (`animation-fill-mode: backwards`) inside an `overflow: hidden` slot.
+
+**Verified live:**
+- **Intro:** logo rect `80×80` exactly in slot, `fill: rgb(224,144,96)`, hit-test returns the `rect`; content fades `0 → 0.71 → 1` with `y: 20 → 0`; overlay self-removes ~2s; `sessionStorage taskja-intro-shown` set; auth skeleton → login renders.
+- **Periodic slice:** rest `opacity: 0 / animation: none`; the real interval fires → `slice-shine`, `maxOpacity: 1` (~9.2s after mount).
+- **StaggerList:** container `opacity: 1`, 3/3 items reveal; under `reducedMotion: 'reduce'` all items `opacity: 1 / transform: none`.
+- **375px mobile:** `scrollWidth 375 === innerWidth 375`, zero overflowing elements.
+- **Keyboard:** 14-tab pass, every focusable visible with a focus ring (`focusRingMissing: []`), logical order that wraps.
+- **Console:** 0 errors · 0 warnings · 0 failed requests.
+- **Theme toggle** lives in `TopBar` (authenticated shell) — absent on `/login` by design.
+
+**Gates:** `npx tsc --noEmit` 0 errors · `npm run lint` 0 errors (4 ref-cleanup warnings, **all inside unused files**) · `npx vitest run` 243/243 (15 files) · `npm run build` clean (2921 modules, 4.51s).
+
+**Not yet verified (requires a signed-in session — all mount inside `AppShell`):** `CursorAura` tracking, `PageTransition` on route change, `ThemeToggle` sun↔moon morph, mobile drawer/side springs.
+
+### Motion Dead-Code Resolution & Wiring QA — 2026-12-06 (see D31, D32)
+
+**Wired (3 components, all on `/login`):**
+- `MagneticWrapper` wraps `<Brand />` with `className="magnetic-wrapper"`; the child is a plain `<div>` (cloneElement needs a component child — avoids the weak-type error). Removed the `.magnetic-wrapper:hover { cursor: default }` rule — it fought the link's `pointer: cursor`; replaced with an explanatory comment.
+- `CursorSpotlight` is the **sole child** of the login `<aside>` (`className="flex grow flex-col justify-between"`; `justify-between` moved from the aside onto it). Wrapper is `relative isolate` with the glow at `z-index: -1` + `pointer-events: none` + `opacity: 0.06` — no `overflow-hidden` on the wrapper (the aside's pre-existing `overflow-hidden` clips instead), so the glow never paints over text and the tilt card is never shaved.
+- `TiltCard` replaces the aside's clock `<div>` (`className="tilt-card"`).
+
+**Deleted:** `SharedLayoutNav.tsx`, `RevealOnScroll.tsx`, `OverlayMotion.tsx`, `useCursorPosition.ts` (4 files); 21 unused presets — `presets.ts` now exports exactly 8 live ones (`springSnappy`, `springSoft`, `springDrawer`, `easeOutSoft`, `fadeUp`, `staggerChildren`, `listItem`, `iconMorph`); orphaned CSS in `globals.css` (dead keyframes `shimmer-sweep|pulse-glow|float-up|page-enter|page-exit|overlay-enter|overlay-exit|error-shake|shimmer`, `.cursor-aura*`, `.cursor-tracking`, `:root --cursor-*`, `.page-transition-enter/exit`, `.shared-layout-nav*`, `.reveal-on-scroll*`, `.overlay-motion-*`, `.error-shake`, `.loading-skeleton`, `.no-reduced-motion`/`.reduced-motion-only`). Kept: `.stagger-item` reduced-motion override, `slice-shine`, `intro-*`, `.magnetic-wrapper`, `.tilt-card*`, `.page-transition`, `.stagger-item*`, `.form-field-focus*`, `.cta-press*`. All 8 remaining motion components have live consumers.
+
+**Fixes found by this pass (2):**
+1. **3 new lint warnings** (ref-cleanup rule) in the freshly wired `CursorSpotlight`/`TiltCard`/`MagneticWrapper` — fixed by copying the ref to a local variable inside the effect (`const card = cardRef.current; if (!card) return;`) and using it in both the handlers and the cleanup.
+2. **Glow never rendered** (browser audit: `backgroundImage: "none"`) — the `${color}10` suffix is invalid CSS when `color` defaults to `var(--primary)`, so the browser dropped the entire `background` declaration. Fixed in `CursorSpotlight.tsx` **and** the identically-buggy `CursorAura.tsx` (grep confirmed only these 2 occurrences): plain gradient + `opacity: 0.06` (0.06 ≈ the 0x10 alpha intent), with `CursorAura`'s visibility toggle now `visible ? 0.06 : 0`.
+
+**Verified live (Playwright MCP, desktop 1280 + mobile 375 + reduced motion):**
+- Spotlight: wrapper `isolation: isolate`, glow `z-index: -1 / pointer-events: none / opacity: 0.06`, `backgroundImage: radial-gradient(circle, rgb(224,144,96) 0%, transparent 70%)`, glow follows the mouse; wrapper `flex column justify-space-between` with 4 children; aside `overflow: hidden`.
+- Tilt: `matrix3d`, responds to pointer, `withinAside: true` (no clipping), resets on `mouseleave`.
+- Magnetic: magnitude **5.70 px** (≤ 6 px cap), real-hover `brandCursor: "pointer"`.
+- 375 px: `scrollWidth 375 === clientWidth 375`, overflow **false**, aside `display: none`.
+- Reduced motion: tilt/magnetic `transform: none`, stagger 3/3 items at `opacity: 1`.
+- Console (normal mode): **0 errors, 0 warnings**.
+- Screenshot `motion-login-final.png`: aside label · clock · footer layout intact, nothing clipped.
+
+**Gates (final run after the glow fix):** `npx tsc --noEmit` 0 errors · `npm run lint` 0 errors / **0 warnings** · `npx vitest run` **243/243 (15 files)** · `npm run build` clean (2924 modules, 3.73 s).
+
+**Not yet verified (requires a signed-in session — all mount inside `AppShell`):** `CursorAura` tracking, `PageTransition` on route change, `ThemeToggle` sun↔moon morph, mobile drawer/side springs.

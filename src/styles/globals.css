@@ -290,3 +290,136 @@
     transform: translate(-50%, -48%) scale(0.98);
   }
 }
+
+/* Motion utilities — periodic slice, reveal, reduced-motion helpers */
+
+@media (prefers-reduced-motion: reduce) {
+  /* JS reveal observers bail out under reduced motion — force final state. */
+  .stagger-item {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+/* One-way sweep for the periodic brand-logo shine; opacity keeps it hidden at rest. */
+@keyframes slice-shine {
+  0% {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+
+/* Intro logo wipes in from the left edge of its own 80px slot. */
+@keyframes intro-slice-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.intro-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: var(--background);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.intro-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.intro-logo {
+  position: relative;
+  width: 80px;
+  height: 80px;
+  overflow: hidden;
+}
+
+.intro-logo-slice {
+  position: absolute;
+  inset: 0;
+  animation: intro-slice-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.15s backwards;
+}
+
+.intro-text {
+  font-family: var(--font-heading);
+  font-size: clamp(1.25rem, 4vw, 2rem);
+  font-weight: 600;
+  color: var(--foreground);
+  letter-spacing: -0.02em;
+}
+
+/*
+ * The wrapper only shrinks the magnetic hit-box to its content so the offset is
+ * measured against the logo, not a full-width block. `cursor: pointer` comes
+ * from the link inside; nothing here may override it.
+ */
+.magnetic-wrapper {
+  position: relative;
+  display: inline-block;
+}
+
+.tilt-card {
+  transform-style: preserve-3d;
+  transition: transform 0.1s ease-out;
+}
+
+.tilt-card:hover {
+  transition-duration: 0.3s;
+}
+
+.page-transition {
+  position: relative;
+  width: 100%;
+}
+
+.stagger-item {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1), transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stagger-item.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.form-field-focus {
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.form-field-focus:focus-within {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.cta-press {
+  transition: transform 0.1s ease-out;
+}
+
+.cta-press:active {
+  transform: scale(0.97);
+}
+
+.cta-press:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
