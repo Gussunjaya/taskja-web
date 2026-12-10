@@ -2,6 +2,7 @@ import { AlertTriangle, Check, CalendarDays, ChevronDown, Clock } from 'lucide-r
 import { motion, useReducedMotion } from 'framer-motion'
 import { useEffect, useMemo, useState } from 'react'
 import { cn } from '@/shared/lib/utils'
+import { getWitaDateKey } from '@/shared/lib/wita-date'
 import { describeTaskDue, isTaskOverdue } from './task-selectors'
 import { TASK_PRIORITY_LABEL } from './task-priority'
 import type { Task } from './task-schema'
@@ -15,6 +16,14 @@ import {
 } from '@/shared/motion/presets'
 
 const SESSION_DISMISSED_KEY = 'taskja-urgent-dismissed'
+
+/**
+ * Only auto-open when the app was loaded directly on the overview.
+ * Navigating to the dashboard in-app must never blank it behind this modal —
+ * the user pressed "Hari ini" to see the cards, not a blocking reminder.
+ */
+const LOADED_AT_OVERVIEW =
+  typeof window !== 'undefined' && window.location.pathname === '/'
 
 export function UrgentTaskReminderModal({
   tasks,
@@ -31,8 +40,10 @@ export function UrgentTaskReminderModal({
     dueToday: true,
   })
 
+  const todayKey = getWitaDateKey()
+
   const groups = useMemo(() => {
-    const todayKey = new Date().toISOString().split('T')[0]
+    const todayKey = getWitaDateKey()
     const overdue: Task[] = []
     const highPriority: Task[] = []
     const dueToday: Task[] = []
@@ -59,6 +70,7 @@ export function UrgentTaskReminderModal({
 
   // Check if already dismissed this session
   useEffect(() => {
+    if (!LOADED_AT_OVERVIEW) return
     const dismissed = sessionStorage.getItem(SESSION_DISMISSED_KEY)
     if (!dismissed && totalUrgent > 0) {
       // Small delay to let the page settle
@@ -72,6 +84,16 @@ export function UrgentTaskReminderModal({
     setIsOpen(false)
     onDismiss()
   }
+
+  useEffect(() => {
+    if (!isOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') handleDismiss()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen])
 
   const toggleGroup = (group: keyof typeof expandedGroups) => {
     setExpandedGroups((prev) => ({ ...prev, [group]: !prev[group] }))
@@ -211,7 +233,7 @@ export function UrgentTaskReminderModal({
                             aria-hidden="true"
                             className={cn(
                               'mt-1.5 size-2 shrink-0 rounded-full',
-                              isTaskOverdue(task, new Date().toISOString().split('T')[0])
+                              isTaskOverdue(task, todayKey)
                                 ? 'bg-destructive'
                                 : task.priority === 'high'
                                 ? 'bg-warning'
@@ -230,14 +252,14 @@ export function UrgentTaskReminderModal({
                                     ? 'text-warning'
                                     : isTaskOverdue(
                                         task,
-                                        new Date().toISOString().split('T')[0],
+                                        todayKey,
                                       )
                                     ? 'text-destructive'
                                     : 'text-muted-foreground',
                                 )}
                               >
                                 <CalendarDays aria-hidden="true" className="size-3" />
-                                {describeTaskDue(task, new Date().toISOString().split('T')[0])}
+                                {describeTaskDue(task, todayKey)}
                               </span>
                               <span
                                 className={cn(
@@ -246,7 +268,7 @@ export function UrgentTaskReminderModal({
                                     ? 'bg-warning/10 text-warning border-warning/20'
                                     : isTaskOverdue(
                                         task,
-                                        new Date().toISOString().split('T')[0],
+                                        todayKey,
                                       )
                                     ? 'bg-destructive/10 text-destructive border-destructive/20'
                                     : 'bg-primary/10 text-primary border-primary/20',
