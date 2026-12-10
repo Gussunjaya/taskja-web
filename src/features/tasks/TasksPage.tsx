@@ -1,4 +1,4 @@
-import { ListChecks, SearchX } from 'lucide-react'
+import { ListChecks, PartyPopper, SearchX } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useNow } from '@/shared/hooks/use-now'
 import { getWitaDateKey } from '@/shared/lib/wita-date'
@@ -18,7 +18,7 @@ import { EmptyState } from '@/shared/ui/empty-state'
 import { PageHeader } from '@/shared/ui/page-header'
 import { QuickAddTask } from './quick-add-task'
 import { TaskFilters } from './task-filters'
-import { useTaskFilterStore, useTaskFilters } from './task-filter-store'
+import { isDefaultTaskFilters, useTaskFilterStore, useTaskFilters } from './task-filter-store'
 import { TaskList } from './task-list'
 import { countTaskFacets, getTaskCategoryOptions, selectVisibleTasks } from './task-selectors'
 import { useTasks } from './use-tasks'
@@ -30,6 +30,7 @@ export function TasksPage() {
   const { tasks, createTask, updateTask, deleteTask, restoreTask } = useTasks()
   const filters = useTaskFilters()
   const resetFilters = useTaskFilterStore((state) => state.reset)
+  const setStatus = useTaskFilterStore((state) => state.setStatus)
   const { notify } = useToast()
   const [pendingDelete, setPendingDelete] = useState<Task | null>(null)
 
@@ -120,6 +121,23 @@ export function TasksPage() {
             icon={ListChecks}
             title="Belum ada task"
             description="Task yang kamu tambahkan akan muncul di sini, lengkap dengan prioritas dan tenggatnya."
+            className="py-14"
+          />
+        ) : isDefaultTaskFilters(filters) ? (
+          <EmptyState
+            icon={PartyPopper}
+            title="Semua task selesai"
+            description="Tidak ada task aktif yang tersisa. Kamu bisa lihat riwayat task selesai kapan saja."
+            action={
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setStatus('completed')}
+              >
+                Lihat task selesai
+              </Button>
+            }
             className="py-14"
           />
         ) : (

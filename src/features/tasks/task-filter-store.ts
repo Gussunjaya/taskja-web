@@ -11,6 +11,17 @@ export const DEFAULT_TASK_FILTERS: TaskFilters = {
   query: '',
 }
 
+/** True when the view is untouched: every facet at its default (search included). */
+export function isDefaultTaskFilters(filters: TaskFilters): boolean {
+  return (
+    filters.status === DEFAULT_TASK_FILTERS.status &&
+    filters.priority === DEFAULT_TASK_FILTERS.priority &&
+    filters.due === DEFAULT_TASK_FILTERS.due &&
+    filters.category === DEFAULT_TASK_FILTERS.category &&
+    filters.query.trim() === ''
+  )
+}
+
 type TaskFilterState = TaskFilters & {
   setStatus: (status: TaskStatusFilter) => void
   setPriority: (priority: TaskPriorityFilter) => void
