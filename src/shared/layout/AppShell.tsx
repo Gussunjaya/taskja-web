@@ -26,11 +26,14 @@ export function AppShell() {
 
         <main id="main-content" className="flex-1 px-4 pb-14 pt-6 sm:px-6 lg:px-8 lg:pt-8">
           <div className="mx-auto w-full max-w-[1180px]">
-            <Suspense fallback={<RouteFallback />}>
-              <PageTransition>
+            {/* Suspense stays INSIDE PageTransition: suspending on a lazy route
+                must not unmount AnimatePresence mid-exit, or the entered page
+                is left stuck at its exit state (opacity 0). */}
+            <PageTransition>
+              <Suspense fallback={<RouteFallback />}>
                 <Outlet />
-              </PageTransition>
-            </Suspense>
+              </Suspense>
+            </PageTransition>
           </div>
         </main>
 

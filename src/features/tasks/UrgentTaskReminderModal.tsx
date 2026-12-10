@@ -21,9 +21,10 @@ const SESSION_DISMISSED_KEY = 'taskja-urgent-dismissed'
  * Only auto-open when the app was loaded directly on the overview.
  * Navigating to the dashboard in-app must never blank it behind this modal —
  * the user pressed "Hari ini" to see the cards, not a blocking reminder.
+ * The entry path is recorded in main.tsx at startup; reading
+ * `location.pathname` here would be too late (this chunk loads on navigation).
  */
-const LOADED_AT_OVERVIEW =
-  typeof window !== 'undefined' && window.location.pathname === '/'
+const ENTRY_PATH_KEY = 'taskja-entry-path'
 
 export function UrgentTaskReminderModal({
   tasks,
@@ -70,7 +71,7 @@ export function UrgentTaskReminderModal({
 
   // Check if already dismissed this session
   useEffect(() => {
-    if (!LOADED_AT_OVERVIEW) return
+    if (sessionStorage.getItem(ENTRY_PATH_KEY) !== '/') return
     const dismissed = sessionStorage.getItem(SESSION_DISMISSED_KEY)
     if (!dismissed && totalUrgent > 0) {
       // Small delay to let the page settle
