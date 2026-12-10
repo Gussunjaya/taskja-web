@@ -24,6 +24,12 @@ import { useToastStore } from '@/shared/store/use-toast-store'
 import { profileSchema } from './profile-schema'
 import type { Profile } from './profile-schema'
 import { createStore } from './store'
+import {
+  normalizeTaskDueDate,
+  normalizeTaskOrder,
+  normalizeTaskOrigin,
+  normalizeTaskPriority,
+} from './task-parse'
 import type {
   CheckInResult,
   DiscordSyncDoc,
@@ -112,7 +118,15 @@ function parseTasks(snapshot: QuerySnapshot): Task[] {
       id: entry.id,
       notes: typeof data.notes === 'string' ? data.notes : undefined,
       category: typeof data.category === 'string' ? data.category : null,
-      dueDate: typeof data.dueDate === 'string' ? data.dueDate : null,
+      // taskja-bot writes uppercase priorities / dueTimestamp / no order;
+      // normalize at this boundary so its docs are not silently dropped.
+      priority: normalizeTaskPriority(data.priority),
+      origin: normalizeTaskOrigin(data.origin),
+      order: normalizeTaskOrder(data.order, createdAt),
+      dueDate: normalizeTaskDueDate({
+        dueDate: toIso(data.dueDate) ?? undefined,
+        dueTimestamp: toIso(data.dueTimestamp),
+      }),
       completedAt: toIso(data.completedAt),
       createdAt,
       updatedAt,
