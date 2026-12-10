@@ -158,15 +158,42 @@ service cloud.firestore {
         // Bot heartbeat / embed pointer: Admin SDK writes it, the owner only reads.
         allow read: if isOwner(uid) && docId == 'discordSync';
 
-        // Test-notification channel: the client asks, the bot acks.
-        allow create, update: if isOwner(uid)
+        // outboundPing: web origin, owner only, rate limit (>= 5s between pings).
+        // Stays a guarded branch of /meta/{docId} so the path resolves to the
+        // actual document `meta/outboundPing` (a nested match would create a
+        // subcollection path that never matches).
+        allow read: if isOwner(uid) && docId == 'outboundPing';
+        // Split into create/update so the rate-limit clause (which reads
+        // `resource.data`) is only ever evaluated on update, where the doc
+        // provably exists. Behavior is verified by rules-test.mjs (17/17).
+        allow create: if isOwner(uid)
           && docId == 'outboundPing'
           && request.resource.data.keys().hasOnly(['requestId', 'requestedAt', 'origin'])
           && request.resource.data.keys().hasAll(['requestId', 'requestedAt', 'origin'])
           && request.resource.data.requestId is string
           && request.resource.data.requestId.size() > 0
-          && isIso(request.resource.data.requestedAt)
+          && request.resource.data.requestedAt is timestamp
           && request.resource.data.origin == 'web';
+        allow update: if isOwner(uid)
+          && docId == 'outboundPing'
+          && request.resource.data.keys().hasOnly(['requestId', 'requestedAt', 'origin'])
+          && request.resource.data.keys().hasAll(['requestId', 'requestedAt', 'origin'])
+          && request.resource.data.requestId is string
+          && request.resource.data.requestId.size() > 0
+          && request.resource.data.requestedAt is timestamp
+          && request.resource.data.origin == 'web'
+          // >= 5s must have elapsed since the previous ping. The explicit
+          // null-guard keeps `resource.data` from being touched when the
+          // emulator traces the clause with a null resource (emulator-only
+          // diagnostic artifact; outcome is identical either way).
+          && resource != null
+          && request.time.toMillis() - resource.data.requestedAt.toMillis() > 5000;
+        allow delete: if false;
+      }
+
+      // Catch-all deny for any other path under meta or user tree
+      match /{document=**} {
+        allow read, write: if false;
       }
     }
   }

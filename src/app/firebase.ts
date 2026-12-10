@@ -38,7 +38,7 @@ const missingKeys = Object.entries(config)
 export const firebaseConfigError: string | null =
   missingKeys.length === 0
     ? null
-    : `Konfigurasi Firebase belum lengkap (${missingKeys.join(', ')}). Isi .env.local dari .env.example.`
+    : 'Konfigurasi Firebase belum lengkap. Isi .env.local dari .env.example.'
 
 let services: FirebaseServices | null = null
 

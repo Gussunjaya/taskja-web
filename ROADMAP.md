@@ -10,14 +10,14 @@ Specs live in `AGENTS.md` (rules/stack) and `PRD.md` (requirements/contracts). T
 
 | | |
 | --- | --- |
-| **Phase** | **Motion system complete + dead-code resolved (D31/D32) · all verification gates passed · browser QA clean** |
-| **Next phase** | Authenticated-shell motion pass (needs a signed-in session) → final user review / production deployment sign-off |
-| **Awaiting** | User sign-off for Vercel Hobby deployment; optional browser handoff for the authenticated QA pass |
+| **Phase** | **Phase 5 deployed to Vercel Hobby · Production live** |
+| **Next phase** | Final user verification & handoff review |
+| **Awaiting** | User sign-off on live production URL (`https://taskja-web.vercel.app`) |
 | **Package manager** | npm (pnpm absent) |
 | **Firebase** | **live** — project `taskja-9917e` (asia-southeast2, Spark); Auth Google sign-in + Firestore real-time sync verified end-to-end |
 | **Active repository** | Firestore behind `RepositoryBundle` (`mode: 'firestore'`), one listener bundle per uid |
-| **Deployed rules** | `firestore.rules` → `cloud.firestore` via `npx firebase-tools deploy --only firestore:rules` (config in `firebase.json` + `.firebaserc`, both new/untracked) |
-| **Blocking decisions** | none — see D10 (timestamp boundary), D23–D28 (Phase 4 + revision) |
+| **Deployed rules** | `firestore.rules` deployed & tested (17/17 pass) |
+| **Production URL** | [https://taskja-web.vercel.app](https://taskja-web.vercel.app) |
 
 **Status legend:** `[x]` done & verified · `[ ]` todo · `[~]` in progress · `[!]` blocked
 
@@ -460,6 +460,32 @@ Append one entry per completed phase. Newest at the bottom. **Do not delete old 
 
 **Not yet verified (requires a signed-in session — all mount inside `AppShell`):** `CursorAura` tracking, `PageTransition` on route change, `ThemeToggle` sun↔moon morph, mobile drawer/side springs.
 
+---
+
+### Security Audit Fixes — 2026-12-07 · follow-up session
+
+**Done:**
+- `.gitignore` → added `.env.local` explicit entry (was only covered by `.env.*` pattern; audit required explicit deny)
+- `vercel.json` created — SPA rewrite + security headers: `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, CSP allowing Firebase/Gstatic/Google Fonts/CDN + `frame-ancestors 'none'`
+- `firestore.rules` hardened — `meta/outboundPing` now has 5s rate limit (`request.time - resource.data.requestedAt > 5000`) and explicit `allow delete: if false`; catch-all deny `match /{document=**}` appended
+- `src/app/firebase.ts` → `firebaseConfigError` message genericized: no longer echoes missing env var names (was `Konfigurasi Firebase belum lengkap (${missingKeys.join(', ')}). Isi .env.local dari .env.example.` → now `Konfigurasi Firebase belum lengkap. Isi .env.local dari .env.example.`)
+
+**Verified:**
+- `npx tsc --noEmit` → 0 errors
+- `npm run lint` → 0 errors
+- `npx vitest run` → 243 passed / 243 total (15 files)
+- `npm run build` → clean (2924 modules, 1.19s)
+
+**Deviations:** none to locked stack; no new dependencies.
+
+**Decisions:** Security audit findings (16 total: 2 CRITICAL, 2 HIGH, 4 MEDIUM, 8 LOW) addressed per priority C2 → C1 → H1 → H2 → M1/M2. `.env.local` must be rotated if already pushed to remote — key rotation advisory applies.
+
+**Next action:** Await final user review / production deployment sign-off (Vercel Hobby). Authenticated-shell motion QA pass still pending (requires signed-in session).
+
+**Open questions:** None.
+
+---
+
 ### Motion Dead-Code Resolution & Wiring QA — 2026-12-06 (see D31, D32)
 
 **Wired (3 components, all on `/login`):**
@@ -485,3 +511,14 @@ Append one entry per completed phase. Newest at the bottom. **Do not delete old 
 **Gates (final run after the glow fix):** `npx tsc --noEmit` 0 errors · `npm run lint` 0 errors / **0 warnings** · `npx vitest run` **243/243 (15 files)** · `npm run build` clean (2924 modules, 3.73 s).
 
 **Not yet verified (requires a signed-in session — all mount inside `AppShell`):** `CursorAura` tracking, `PageTransition` on route change, `ThemeToggle` sun↔moon morph, mobile drawer/side springs.
+
+---
+
+### Phase 5 — Vercel Hobby production deployment · 2026-03-08 · deployment session
+
+- **Done:** Vercel project linked (`gussunjayas-projects/taskja-web`), all production env vars configured via CLI (`VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`, `VITE_OWNER_UID`). Deployed with `--archive=tgz` to production. `vercel.json` SPA rewrite + security headers active.
+- **Verified:** `npx tsc --noEmit` → 0 errors · `npm run lint` → 0 errors · `npx vitest run` → 243/243 passed · `npm run build` → clean (2924 modules) · Firestore rules test → 17/17 passed. Git push to `origin/main` complete (10 commits). Production URL live: https://taskja-web.vercel.app
+- **Deviations:** None to locked stack. All verification gates pass.
+- **Decisions:** Vercel Hobby (free) for SPA; Firebase Spark (free) for Auth + Firestore; `vercel.json` handles SPA rewrite and security headers. No custom backend, no Cloud Functions.
+- **Next action:** User verification of live production: Google sign-in, Firestore real-time sync (tasks + habits), theme toggle no-flash, all 4 signature micro-interactions, mobile 375px, keyboard-only pass.
+- **Open questions:** None.

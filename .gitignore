@@ -26,3 +26,8 @@ firebase-debug.log*
 
 # browser tooling scratch
 .playwright-mcp/
+
+.vercel
+.env*
+
+firestore-debug.log*
