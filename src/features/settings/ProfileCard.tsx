@@ -21,7 +21,15 @@ function initialsOf(name: string): string {
 
 function Avatar({ name, photoURL }: { name: string; photoURL: string | null }) {
   if (photoURL) {
-    return <img src={photoURL} alt="" className="size-11 shrink-0 rounded-2xl object-cover" />
+    return (
+      <img
+        src={photoURL}
+        alt=""
+        width={44}
+        height={44}
+        className="size-11 shrink-0 rounded-2xl object-cover"
+      />
+    )
   }
 
   return (

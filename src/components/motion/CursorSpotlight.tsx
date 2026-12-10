@@ -54,18 +54,12 @@ export function CursorSpotlight({ className = '', children, radius = 300, color 
           zIndex: -1,
           width: radius * 2,
           height: radius * 2,
-          left: mousePos.x - radius,
-          top: mousePos.y - radius,
+          transform: `translate3d(${mousePos.x - radius}px, ${mousePos.y - radius}px, 0)`,
           borderRadius: '50%',
-          /*
-           * `${color}10` only works for hex inputs — with the default
-           * `var(--primary)` the substitution is invalid CSS and the whole
-           * declaration is dropped, so the glow never painted. A 6% div opacity
-           * reproduces the intended 0x10 alpha for any color value.
-           */
           background: `radial-gradient(circle at center, ${color} 0%, transparent 70%)`,
           opacity: 0.06,
-          transition: 'left 0.1s ease-out, top 0.1s ease-out',
+          willChange: 'transform',
+          transition: 'transform 0.1s linear',
         }}
         aria-hidden="true"
       />

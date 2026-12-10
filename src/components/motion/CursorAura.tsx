@@ -54,14 +54,11 @@ export function CursorAura({ size = 400, color = 'var(--primary)', lerp = motion
       style={{
         width: size,
         height: size,
-        left: position.x - size / 2,
-        top: position.y - size / 2,
+        transform: `translate3d(${position.x - size / 2}px, ${position.y - size / 2}px, 0)`,
         borderRadius: '50%',
         background: `radial-gradient(circle at center, ${color} 0%, transparent 70%)`,
-        /* Same `${color}10` bug as CursorSpotlight: var() input made the whole
-         * background declaration invalid. 6% opacity keeps the 0x10 alpha intent
-         * while the visibility toggle stays 0 ↔ 0.06. */
         opacity: visible ? 0.06 : 0,
+        willChange: 'transform, opacity',
         transition: 'opacity 0.3s ease-out',
       }}
       aria-hidden="true"
