@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion'
 import { NavLink } from 'react-router-dom'
 import { cn } from '@/shared/lib/utils'
+import { preloadPage } from '@/app/route-preload'
 import { springSoft } from '@/shared/motion/presets'
 import { NAV_ITEMS } from './nav-items'
 
@@ -31,6 +32,8 @@ export function NavList({
             to={item.to}
             end={item.end}
             onClick={onNavigate}
+            onPointerEnter={() => preloadPage(item.to)}
+            onFocus={() => preloadPage(item.to)}
             className={({ isActive }) =>
               cn(
                 'group relative flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-ring/50',

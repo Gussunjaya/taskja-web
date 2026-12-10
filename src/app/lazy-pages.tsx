@@ -24,3 +24,4 @@ export const SettingsPage = lazy(async () => ({
 export const LoginPage = lazy(async () => ({
   default: (await import('@/features/auth/LoginPage')).LoginPage,
 }))
+
